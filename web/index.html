@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prakiraan Cold Air Mass (ECMWF IFS)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body, html { margin: 0; padding: 0; height: 100%; font-family: system-ui, sans-serif; }
+    #map { width: 100%; height: 100%; background: #eef2f5; }
+    .panel {
+      position: absolute; z-index: 1000; background: rgba(255, 255, 255, 0.94);
+      padding: 12px 16px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    }
+    #top-panel { top: 14px; right: 14px; width: 250px; }
+    #bottom-panel {
+      bottom: 20px; left: 50%; transform: translateX(-50%);
+      width: min(90%, 560px); display: flex; flex-direction: column; gap: 8px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    small { color: #555; }
+    select, button {
+      padding: 6px 10px; border-radius: 6px; border: 1px solid #ccc; cursor: pointer;
+    }
+    button { background: #0d6efd; color: #fff; border: none; font-weight: 600; }
+    button:hover { background: #0b5ed7; }
+    input[type="range"] { width: 100%; cursor: pointer; }
+    #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1
