@@ -26,4 +26,114 @@
     button { background: #0d6efd; color: #fff; border: none; font-weight: 600; }
     button:hover { background: #0b5ed7; }
     input[type="range"] { width: 100%; cursor: pointer; }
-    #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1
+    #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="top-panel" class="panel">
+    <h3>Cold Air Mass (IFS)</h3>
+    <small id="updated-text">Memuat data...</small>
+    <div style="margin-top: 10px;">
+      <select id="layer-select" style="width: 100%;"></select>
+    </div>
+    <div style="margin-top: 10px;">
+      <small>Transparansi Layer</small>
+      <input id="opacity-slider" type="range" min="0" max="1" step="0.05" value="0.75" />
+    </div>
+    <div id="colorbar"></div>
+    <div class="row"><small id="vmin-label">0</small><small id="vmax-label">300</small></div>
+  </div>
+
+  <div id="bottom-panel" class="panel">
+    <div class="row">
+      <button id="play-btn">▶ Play</button>
+      <strong id="time-label">--</strong>
+    </div>
+    <input id="time-slider" type="range" min="0" max="0" value="0" />
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([20, 115], 4);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    }).addTo(map);
+
+    let manifest = null, currentLayerKey = 'cam', currentStep = 0, overlay = null, timer = null;
+
+    const layerSelect = document.getElementById('layer-select');
+    const timeSlider = document.getElementById('time-slider');
+    const opacitySlider = document.getElementById('opacity-slider');
+    const playBtn = document.getElementById('play-btn');
+
+    async function init() {
+      const res = await fetch('data/manifest.json?t=' + Date.now());
+      manifest = await res.json();
+
+      document.getElementById('updated-text').textContent = 'Run: ' + manifest.updated_at;
+      Object.entries(manifest.layers).forEach(([key, cfg]) => {
+        const opt = document.createElement('option');
+        opt.value = key; opt.textContent = cfg.label;
+        layerSelect.appendChild(opt);
+      });
+
+      timeSlider.max = manifest.steps.length - 1;
+      map.fitBounds(manifest.bounds);
+      updateColorbar();
+      renderStep(0);
+    }
+
+    function updateColorbar() {
+      const cfg = manifest.layers[currentLayerKey];
+      document.getElementById('colorbar').style.background = cfg.gradient;
+      document.getElementById('vmin-label').textContent = cfg.vmin;
+      document.getElementById('vmax-label').textContent = cfg.vmax;
+    }
+
+    function renderStep(idx) {
+      currentStep = idx;
+      const step = manifest.steps[idx];
+      document.getElementById('time-label').textContent = step.time;
+      timeSlider.value = idx;
+
+      const imgUrl = step[currentLayerKey] + '?t=' + Date.now();
+      const opacity = parseFloat(opacitySlider.value);
+
+      if (overlay) {
+        overlay.setUrl(imgUrl);
+        overlay.setOpacity(opacity);
+      } else {
+        overlay = L.imageOverlay(imgUrl, manifest.bounds, { opacity }).addTo(map);
+      }
+    }
+
+    layerSelect.addEventListener('change', (e) => {
+      currentLayerKey = e.target.value;
+      updateColorbar();
+      renderStep(currentStep);
+    });
+
+    timeSlider.addEventListener('input', (e) => renderStep(parseInt(e.target.value)));
+    opacitySlider.addEventListener('input', (e) => {
+      if (overlay) overlay.setOpacity(parseFloat(e.target.value));
+    });
+
+    playBtn.addEventListener('click', () => {
+      if (timer) {
+        clearInterval(timer); timer = null; playBtn.textContent = '▶ Play';
+      } else {
+        playBtn.textContent = '⏸ Pause';
+        timer = setInterval(() => {
+          renderStep((currentStep + 1) % manifest.steps.length);
+        }, 700);
+      }
+    });
+
+    init().catch(() => {
+      document.getElementById('updated-text').textContent = 'Menunggu data pertama dari GitHub Actions...';
+    });
+  </script>
+</body>
+</html>
