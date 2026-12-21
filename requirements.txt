@@ -5,3 +5,4 @@ eccodes
 rioxarray
 matplotlib
 numpy
+numba
