@@ -92,21 +92,14 @@
       document.getElementById('colorbar-ticks').innerHTML =
       ticks.map(v => `<small>${v}</small>`).join('');
     }
-   
-    function preloadStep(idx) {
-      if (!manifest || !manifest.steps.length) return;
-      const step = manifest.steps[idx % manifest.steps.length];
-      const img = new Image();
-      img.src = step[currentLayerKey] + '?v=' + encodeURIComponent(manifest.v || '');
-    }
-    
+
     function renderStep(idx) {
       currentStep = idx;
       const step = manifest.steps[idx];
       document.getElementById('time-label').textContent = step.time;
       timeSlider.value = idx;
 
-      const imgUrl = step[currentLayerKey] + '?v=' + Date.now();
+      const imgUrl = step[currentLayerKey] + '?t=' + Date.now();
       const opacity = parseFloat(opacitySlider.value);
 
       if (overlay) {
@@ -135,7 +128,7 @@
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
           renderStep((currentStep + 1) % manifest.steps.length);
-        }, 400);
+        }, 700);
       }
     });
 
