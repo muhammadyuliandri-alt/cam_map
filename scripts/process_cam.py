@@ -1,93 +1,219 @@
-import json
 import os
-import glob
+import json
 import numpy as np
 import xarray as xr
-import rioxarray
+import rioxarray  # noqa: F401
 import matplotlib.pyplot as plt
+from numba import njit
 from ecmwf.opendata import Client
 
-# 1. Siapkan folder output untuk website
-out_dir = "web/data"
-os.makedirs(out_dir, exist_ok=True)
+# ================= KONFIGURASI =================
+OUT_DIR = "web/data"
+os.makedirs(OUT_DIR, exist_ok=True)
 
-client = Client(source="ecmwf")
-steps = [0, 12, 24]  # Untuk tes awal (nanti bisa ditambah sampai 240)
-levels = [1000, 925, 850, 700, 500]  # Pressure levels (hPa)
+# Domain peta: [lat_min, lat_max], [lon_min, lon_max]
+LAT_MIN, LAT_MAX = -15.0, 60.0
+LON_MIN, LON_MAX = 70.0, 160.0
 
-manifest = {
-    "updated_at": "",
-    "bounds": [[-15.0, 70.0], [60.0, 160.0]],  # Domain Asia Timur - Tenggara
-    "layers": {
-        "cam": {
-            "label": "Tes: Suhu 850 hPa (°C)",
-            "vmin": -20,
-            "vmax": 30,
-            "gradient": "linear-gradient(to right, #313695, #74add1, #ffffbf, #f46d43, #a50026)"
-        }
-    },
-    "steps": []
-}
+# Level suhu potensial (K) yang akan dihitung & ditampilkan di dropdown
+PT_LEVELS = np.array([280.0, 290.0], dtype=np.float32)
 
-for step in steps:
-    grib_file = f"ifs_t_{step:03d}.grib2"
-    print(f"Mengunduh IFS T pressure levels untuk step +{step} jam...")
+# Level tekanan ECMWF Open Data (diurutkan dari bawah ke atas: 1000 -> 50 hPa)
+P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
 
-    # Unduh data suhu (t) pada pressure levels (pl)
-    client.retrieve(
-        step=step,
-        type="fc",
-        param="t",
-        levtype="pl",
-        levelist=levels,
-        target=grib_file,
+# Untuk tes awal pakai 0–72 jam per 12 jam (cepat, ~2 menit).
+# Jika sudah berhasil, ganti ke 85 step penuh:
+# STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))
+STEPS = [0, 12, 24, 36, 48, 60, 72]
+
+
+# ================= RUMUS CAM (TERJEMAHAN PERSIS FORTRAN) =================
+@njit
+def compute_cam_dp(p_ref, pt_ref, ps, ts, t):
+    """
+    Input:
+      p_ref  : (nz,) hPa, urut bawah -> atas (1000 -> 50)
+      pt_ref : (nz_pt,) K
+      ps     : (ny, nx) hPa
+      ts     : (ny, nx) K
+      t      : (nz, ny, nx) K
+    Output:
+      dp_pt  : (nz_pt, ny, nx) hPa
+    """
+    rdvcp = 287.0 / 1004.5
+    p0 = 1000.0
+    nz, ny, nx = t.shape
+    nz_pt = pt_ref.shape[0]
+
+    dp_pt = np.zeros((nz_pt, ny, nx), dtype=np.float32)
+
+    for j in range(ny):
+        for i in range(nx):
+            ps_ij = ps[j, i]
+            pts_ij = ts[j, i] * (p0 / ps_ij) ** rdvcp
+
+            # 1. Hitung pt di tiap level (calc_pt.f90)
+            pt_col = np.empty(nz, dtype=np.float32)
+            for k in range(nz):
+                pt_col[k] = t[k, j, i] * (p0 / p_ref[k]) ** rdvcp
+
+            # 2. Cari level terbawah di atas permukaan & koreksi inversi (pt_ground.f90)
+            ks = 0
+            rev = 0
+            for k in range(nz):
+                if p_ref[k] < ps_ij:
+                    ptmin = pts_ij
+                    ks = k  # 0-based (setara k-1 di Fortran 1-based)
+                    rev = ks
+                    for kk in range(k, nz):
+                        if pt_col[kk] <= ptmin:
+                            ptmin = pt_col[kk]
+                            rev = k + 1
+                    break
+
+            if rev != ks:
+                idx_rev = rev - 1
+                pts_ij = pt_col[idx_rev] - 0.01
+                if rev >= 2:
+                    for k in range(idx_rev - 1, -1, -1):
+                        pt_col[k] = pt_col[k + 1] - 0.01
+                    pts_ij = pt_col[0] - 0.01
+
+            # 3. Bangun profil kerja ptwk[0..nz] (convert.f90)
+            ptwk = np.empty(nz + 1, dtype=np.float32)
+            ptwk[1:] = pt_col
+            for k in range(0, ks + 1):
+                ptwk[k] = pts_ij
+
+            # 4. Interpolasi p_pt dan hitung dp = ps - p_pt (convert.f90 & calc_dp.f90)
+            for m in range(nz_pt):
+                target_pt = pt_ref[m]
+                if ptwk[ks] <= target_pt:
+                    p_pt = ps_ij
+                    for kk in range(ks, nz):
+                        a = (ptwk[kk] - target_pt) * (ptwk[kk + 1] - target_pt)
+                        if a <= 0.0:
+                            denom = ptwk[kk + 1] - ptwk[kk]
+                            if denom == 0.0:
+                                w1, w2 = 0.5, 0.5
+                            else:
+                                w1 = (ptwk[kk + 1] - target_pt) / denom
+                                w2 = (target_pt - ptwk[kk]) / denom
+
+                            if kk == 0:
+                                p1 = ps_ij
+                            else:
+                                p1 = ps_ij if ps_ij <= p_ref[kk - 1] else p_ref[kk - 1]
+                            p2 = p_ref[kk]
+                            p_pt = w1 * p1 + w2 * p2
+                            break
+                    dp = ps_ij - p_pt
+                    dp_pt[m, j, i] = dp if dp >= 0.0 else 0.0
+                else:
+                    dp_pt[m, j, i] = 0.0
+
+    return dp_pt
+
+
+# ================= FUNGSI SIMPAN PNG (EPSG:3857) =================
+def save_overlay_png(data_2d, lats, lons, out_path, vmin=0.0, vmax=300.0):
+    da = xr.DataArray(
+        data_2d,
+        coords={"y": lats, "x": lons},
+        dims=("y", "x"),
     )
+    da = da.rio.write_crs("EPSG:4326")
+    da_3857 = da.rio.reproject("EPSG:3857")
+    arr = da_3857.values
 
-    # Buka GRIB2 dengan xarray + cfgrib
-    ds = xr.open_dataset(grib_file, engine="cfgrib")
-    ds = ds.sortby(["latitude", "longitude"])
+    # Nilai 0 (tidak ada massa udara dingin) dibuat transparan
+    cmap = plt.get_cmap("YlGnBu").copy()
+    cmap.set_under(alpha=0.0)
 
-    # Simpan info waktu run dari step 0
-    if step == 0:
-        manifest["updated_at"] = str(ds.time.values)[:16].replace("T", " ") + " UTC"
+    plt.imsave(out_path, arr, cmap=cmap, vmin=vmin + 1.0, vmax=vmax)
 
-    valid_time = str(ds.valid_time.values)[:16].replace("T", " ") + " UTC"
 
-    # Potong wilayah (lat -15 s/d 60, lon 70 s/d 160)
-    # Sementara ambil level 850 hPa dan ubah Kelvin -> Celsius
-    t850 = ds["t"].sel(
-        isobaricInhPa=850,
-        latitude=slice(-15, 60),
-        longitude=slice(70, 160)
-    ) - 273.15
+# ================= PIPELINE UTAMA =================
+def main():
+    client = Client(source="ecmwf")
+    p_ref = np.array(P_LEVELS, dtype=np.float32)
 
-    # Reproyeksi ke Web Mercator (EPSG:3857) agar pas di Leaflet
-    t850 = t850.rio.set_spatial_dims(x_dim="longitude", y_dim="latitude")
-    t850 = t850.rio.write_crs("EPSG:4326")
-    t850_3857 = t850.rio.reproject("EPSG:3857")
+    manifest = {
+        "updated_at": "",
+        "bounds": [[LAT_MIN, LON_MIN], [LAT_MAX, LON_MAX]],
+        "layers": {
+            f"cam_{int(pt)}": {
+                "label": f"CAM θ={int(pt)} K (hPa)",
+                "vmin": 0,
+                "vmax": 300,
+                "gradient": "linear-gradient(to right, #ffffd9, #7fcdbb, #1d91c0, #081d58)",
+            }
+            for pt in PT_LEVELS
+        },
+        "steps": [],
+    }
 
-    # Simpan sebagai PNG
-    png_name = f"cam_{step:03d}.png"
-    plt.imsave(
-        os.path.join(out_dir, png_name),
-        t850_3857.values,
-        cmap="RdYlBu_r",
-        vmin=-20,
-        vmax=30
-    )
+    for step in STEPS:
+        pl_file = f"ifs_pl_{step:03d}.grib2"
+        sfc_file = f"ifs_sfc_{step:03d}.grib2"
 
-    manifest["steps"].append({
-        "time": valid_time,
-        "cam": f"data/{png_name}"
-    })
+        print(f"Mengunduh IFS step +{step:03d} jam...")
+        client.retrieve(
+            stream="oper", type="fc", step=step,
+            param="t", levtype="pl", levelist=P_LEVELS, target=pl_file,
+        )
+        client.retrieve(
+            stream="oper", type="fc", step=step,
+            param=["2t", "sp"], levtype="sfc", target=sfc_file,
+        )
 
-    # Tutup dataset & hapus file GRIB2 agar disk GitHub tidak penuh
-    ds.close()
-    for f in glob.glob(f"{grib_file}*"):
-        os.remove(f)
+        # Baca & potong ke wilayah peta
+        ds_pl = xr.open_dataset(pl_file, engine="cfgrib")
+        ds_sfc = xr.open_dataset(sfc_file, engine="cfgrib")
 
-# Simpan manifest.json
-with open(os.path.join(out_dir, "manifest.json"), "w") as f:
-    json.dump(manifest, f, indent=2)
+        # Pastikan urutan lintang Utara -> Selatan atau sesuai slice
+        lat_slice = slice(LAT_MAX, LAT_MIN) if ds_pl.latitude[0] > ds_pl.latitude[-1] else slice(LAT_MIN, LAT_MAX)
+        ds_pl = ds_pl.sel(latitude=lat_slice, longitude=slice(LON_MIN, LON_MAX))
+        ds_sfc = ds_sfc.sel(latitude=lat_slice, longitude=slice(LON_MIN, LON_MAX))
 
-print("Selesai! Semua gambar dan manifest.json berhasil dibuat.")
+        # Urutkan level tekanan dari 1000 hPa -> 50 hPa
+        ds_pl = ds_pl.sortby("isobaricInhPa", ascending=False)
+
+        t_arr = ds_pl["t"].values.astype(np.float32)
+        ts_arr = ds_sfc["t2m"].values.astype(np.float32)
+        ps_arr = (ds_sfc["sp"].values / 100.0).astype(np.float32)  # Pa -> hPa
+
+        lats = ds_pl.latitude.values
+        lons = ds_pl.longitude.values
+
+        # Hitung CAM (dp_pt)
+        dp_pt = compute_cam_dp(p_ref, PT_LEVELS, ps_arr, ts_arr, t_arr)
+
+        # Catat waktu
+        valid_time = np.datetime_as_string(ds_pl.valid_time.values, unit="m").replace("T", " ") + " UTC"
+        if not manifest["updated_at"]:
+            init_time = np.datetime_as_string(ds_pl.time.values, unit="m").replace("T", " ") + " UTC"
+            manifest["updated_at"] = init_time
+
+        step_entry = {"time": valid_time}
+        for idx, pt in enumerate(PT_LEVELS):
+            key = f"cam_{int(pt)}"
+            png_name = f"{key}_{step:03d}.png"
+            save_overlay_png(dp_pt[idx], lats, lons, os.path.join(OUT_DIR, png_name), vmin=0, vmax=300)
+            step_entry[key] = f"data/{png_name}"
+
+        manifest["steps"].append(step_entry)
+
+        ds_pl.close()
+        ds_sfc.close()
+        for f in [pl_file, sfc_file]:
+            if os.path.exists(f):
+                os.remove(f)
+
+    with open(os.path.join(OUT_DIR, "manifest.json"), "w") as f:
+        json.dump(manifest, f, indent=2)
+    print("Selesai! Semua gambar CAM berhasil dibuat.")
+
+
+if __name__ == "__main__":
+    main()
