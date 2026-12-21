@@ -43,7 +43,7 @@
       <input id="opacity-slider" type="range" min="0" max="1" step="0.05" value="0.75" />
     </div>
     <div id="colorbar"></div>
-    <div class="row"><small id="vmin-label">0</small><small id="vmax-label">300</small></div>
+    <div id="colorbar-ticks" class="row"></div>
   </div>
 
   <div id="bottom-panel" class="panel">
@@ -88,8 +88,9 @@
     function updateColorbar() {
       const cfg = manifest.layers[currentLayerKey];
       document.getElementById('colorbar').style.background = cfg.gradient;
-      document.getElementById('vmin-label').textContent = cfg.vmin;
-      document.getElementById('vmax-label').textContent = cfg.vmax;
+      const ticks = cfg.ticks || [cfg.vmin, cfg.vmax];
+      document.getElementById('colorbar-ticks').innerHTML =
+      ticks.map(v => `<small>${v}</small>`).join('');
     }
 
     function renderStep(idx) {
