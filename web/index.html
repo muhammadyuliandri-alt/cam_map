@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prakiraan Cold Air Mass (ECMWF IFS)</title>
+  <title>Prakiraan Cold Air Mass & MFC (ECMWF IFS)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body, html { margin: 0; padding: 0; height: 100%; font-family: system-ui, sans-serif; }
@@ -33,7 +33,7 @@
   <div id="map"></div>
 
   <div id="top-panel" class="panel">
-    <h3>Cold Air Mass (IFS)</h3>
+    <h3>CAM &amp; MFC (IFS)</h3>
     <small id="updated-text">Memuat data...</small>
     <div style="margin-top: 10px;">
       <select id="layer-select" style="width: 100%;"></select>
@@ -59,9 +59,9 @@
     const map = L.map('map').setView([20, 115], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+    }).addTo(map);
 
-   let manifest = null, currentLayerKey = 'cam_280', currentStep = 0, overlay = null, timer = null;
+    let manifest = null, currentLayerKey = 'cam_280', currentStep = 0, overlay = null, timer = null;
 
     const layerSelect = document.getElementById('layer-select');
     const timeSlider = document.getElementById('time-slider');
@@ -75,9 +75,15 @@
       document.getElementById('updated-text').textContent = 'Run: ' + manifest.updated_at;
       Object.entries(manifest.layers).forEach(([key, cfg]) => {
         const opt = document.createElement('option');
-        opt.value = key; opt.textContent = cfg.label;
+        opt.value = key;
+        opt.textContent = cfg.label;
         layerSelect.appendChild(opt);
       });
+
+      if (!manifest.layers[currentLayerKey]) {
+        currentLayerKey = Object.keys(manifest.layers)[0];
+      }
+      layerSelect.value = currentLayerKey;
 
       timeSlider.max = manifest.steps.length - 1;
       map.fitBounds(manifest.bounds);
@@ -90,16 +96,24 @@
       document.getElementById('colorbar').style.background = cfg.gradient;
       const ticks = cfg.ticks || [cfg.vmin, cfg.vmax];
       document.getElementById('colorbar-ticks').innerHTML =
-      ticks.map(v => `<small>${v}</small>`).join('');
+        ticks.map(v => `<small>${v}</small>`).join('');
     }
 
     function renderStep(idx) {
       currentStep = idx;
       const step = manifest.steps[idx];
-      document.getElementById('time-label').textContent = step.time;
       timeSlider.value = idx;
 
-      const imgUrl = step[currentLayerKey] + '?t=' + Date.now();
+      const file = step[currentLayerKey];
+      const labelEl = document.getElementById('time-label');
+      if (!file) {
+        labelEl.textContent = step.time + ' (layer tidak tersedia)';
+        if (overlay) overlay.setOpacity(0);
+        return;
+      }
+
+      labelEl.textContent = step.time;
+      const imgUrl = file + '?t=' + Date.now();
       const opacity = parseFloat(opacitySlider.value);
 
       if (overlay) {
@@ -123,7 +137,9 @@
 
     playBtn.addEventListener('click', () => {
       if (timer) {
-        clearInterval(timer); timer = null; playBtn.textContent = '▶ Play';
+        clearInterval(timer);
+        timer = null;
+        playBtn.textContent = '▶ Play';
       } else {
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
