@@ -2,8 +2,8 @@ name: Update CAM Forecast
 
 on:
   schedule:
-    # Jalan otomatis jam 07:00 UTC (14:00 WIB) & 19:00 UTC (02:00 WIB)
-    - cron: '0 7,19 * * *'
+    # Jalan otomatis jam 09:00 UTC (16:00 WIB) & 21:00 UTC (04:00 WIB)
+    - cron: '0 9,21 * * *'
   workflow_dispatch: # Supaya Anda bisa klik "Run workflow" manual kapan saja
 
 permissions:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
