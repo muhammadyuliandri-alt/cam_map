@@ -1,6 +1,8 @@
 ecmwf-opendata
 xarray
 cfgrib
+eccodes
+rioxarray
+matplotlib
 numpy
 numba
-Pillow
