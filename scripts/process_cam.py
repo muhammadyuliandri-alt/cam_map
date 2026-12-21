@@ -27,7 +27,7 @@ P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250]
 # Untuk tes awal pakai 0–72 jam per 12 jam.
 # Jika sudah lancar, ganti ke 85 step penuh:
 # STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))
-STEPS = [0, 12, 24, 36, 48, 60, 72]
+STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))
 
 # Skala warna & kuantisasi PNG 8-bit
 VMIN = 0.0
@@ -37,7 +37,7 @@ COLOR_BINS = 64  # Naikkan ke 128 jika ingin gradasi lebih halus (ukuran sedikit
 
 # Urutan mirror ECMWF Open Data (utamakan cloud mirror agar cepat & stabil)
 SOURCES = ["aws", "google", "ecmwf"]
-MAX_WORKERS = 3  # Jaga tetap 2–3 agar tidak terkena rate limit
+MAX_WORKERS = 4  # Jaga tetap 2–3 agar tidak terkena rate limit
 
 # ColorBrewer YlGnBu 9-class RGB stops (identik dengan colormap matplotlib)
 YLGNBU_STOPS = np.array([
@@ -354,7 +354,7 @@ def main():
             dp_pt = compute_cam_dp(p_ref, p_fac_cache, PT_LEVELS, ps_arr, ts_arr, t_arr)
 
             valid_dt = run_dt + timedelta(hours=step)
-            entry = {"time": valid_dt.strftime("%Y-%m-%d %H:%M UTC")}
+            entry = {"time": f"{valid_dt:%Y-%m-%d %H:%M UTC} (+{step:03d}h)"}
             for idx, pt in enumerate(PT_LEVELS):
                 key = f"cam_{int(pt)}"
                 png_name = f"{key}_{step:03d}.png"
