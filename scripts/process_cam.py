@@ -16,7 +16,7 @@ LAT_MIN, LAT_MAX = -15.0, 60.0
 LON_MIN, LON_MAX = 70.0, 160.0
 
 # Level suhu potensial (K) yang akan dihitung & ditampilkan di dropdown
-PT_LEVELS = np.array([280.0, 290.0], dtype=np.float32)
+PT_LEVELS = np.array([280.0, 290.0, 300.0, 310.0], dtype=np.float32)
 
 # Level tekanan ECMWF Open Data (diurutkan dari bawah ke atas: 1000 -> 50 hPa)
 P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
@@ -116,7 +116,7 @@ def compute_cam_dp(p_ref, pt_ref, ps, ts, t):
 
 
 # ================= FUNGSI SIMPAN PNG (EPSG:3857) =================
-def save_overlay_png(data_2d, lats, lons, out_path, vmin=0.0, vmax=300.0):
+def save_overlay_png(data_2d, lats, lons, out_path, vmin=0.0, vmax=400.0):
     da = xr.DataArray(
         data_2d,
         coords={"y": lats, "x": lons},
@@ -145,7 +145,8 @@ def main():
             f"cam_{int(pt)}": {
                 "label": f"CAM θ={int(pt)} K (hPa)",
                 "vmin": 0,
-                "vmax": 300,
+                "vmax": 400,
+                "ticks": [0, 100, 200, 300, 400],
                 "gradient": "linear-gradient(to right, #ffffd9, #7fcdbb, #1d91c0, #081d58)",
             }
             for pt in PT_LEVELS
@@ -199,7 +200,7 @@ def main():
         for idx, pt in enumerate(PT_LEVELS):
             key = f"cam_{int(pt)}"
             png_name = f"{key}_{step:03d}.png"
-            save_overlay_png(dp_pt[idx], lats, lons, os.path.join(OUT_DIR, png_name), vmin=0, vmax=300)
+            save_overlay_png(dp_pt[idx], lats, lons, os.path.join(OUT_DIR, png_name), vmin=0, vmax=400)
             step_entry[key] = f"data/{png_name}"
 
         manifest["steps"].append(step_entry)
