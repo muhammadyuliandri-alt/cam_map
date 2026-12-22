@@ -67,6 +67,7 @@ jobs:
           retention-days: 1
 
   mfc:
+    if: false   # <-- PAUSE: tidak unduh, tidak hitung, tidak jalan
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -178,7 +179,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    needs: [cam, mfc, analysis]
+    needs: [cam, analysis]
     if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success')
     runs-on: ubuntu-latest
     steps:
@@ -193,6 +194,7 @@ jobs:
           path: web/data
 
       - name: Download artefak MFC
+        if: false # <-- hapus kalo mau diaktifkan kembali
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
