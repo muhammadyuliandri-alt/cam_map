@@ -47,11 +47,6 @@
     button:hover { background: #0b5ed7; }
     input[type="range"] { width: 100%; cursor: pointer; }
     #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid #ddd; }
-
-    /* Transisi True Cross-Dissolve */
-    .leaflet-image-layer.dissolve-layer {
-      transition: opacity 0.35s ease-in-out;
-    }
   </style>
 </head>
 <body>
@@ -92,7 +87,7 @@
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Pane khusus agar transparansi diaplikasikan SEKALI setelah dissolve selesai (anti terang-redup)
+    // Pane khusus agar transparansi diaplikasikan SEKALI (rata, tanpa terang-redup)
     const overlayPane = map.createPane('weatherPane');
     overlayPane.style.zIndex = 400;
     overlayPane.style.opacity = document.getElementById('opacity-slider').value;
@@ -101,11 +96,11 @@
         currentLayerKey = 'cam_280',
         currentStep = 0,
         activeOverlay = null,
-        renderToken = 0,
         timer = null;
 
-    // Menyimpan URL gambar yang sudah di-preload agar tidak diunduh ulang oleh browser
-    const preloadedCache = new Set();
+    // Cache Blob URL di RAM agar perpindahan slider 100% instan (0 ms, tanpa request jaringan)
+    const blobCache = new Map();
+    let preloadController = null;
 
     const menuToggle = document.getElementById('menu-toggle');
     const topPanel = document.getElementById('top-panel');
@@ -147,18 +142,34 @@
       }
     });
 
-    function preloadActiveLayer() {
+    async function preloadLayerToRAM(layerKey) {
       if (!manifest || !manifest.steps.length) return;
+      if (preloadController) preloadController.abort();
+      preloadController = new AbortController();
+      const { signal } = preloadController;
       const cacheTag = '?t=' + (manifest.v || Date.now());
-      manifest.steps.forEach((step) => {
-        const file = step[currentLayerKey];
+
+      const tasks = manifest.steps.map(async (step) => {
+        const file = step[layerKey];
         if (!file) return;
         const url = file + cacheTag;
-        if (preloadedCache.has(url)) return;
-        preloadedCache.add(url);
-        const img = new Image();
-        img.src = url;
+        if (blobCache.has(url)) return;
+
+        try {
+          const res = await fetch(url, { signal });
+          if (!res.ok) return;
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.src = objUrl;
+          await img.decode();
+          blobCache.set(url, objUrl);
+        } catch (e) {
+          // Abaikan jika dibatalkan saat pengguna mengganti layer
+        }
       });
+
+      await Promise.all(tasks);
     }
 
     async function init() {
@@ -182,7 +193,7 @@
       map.fitBounds(manifest.bounds);
       updateColorbar();
       renderStep(0);
-      preloadActiveLayer();
+      preloadLayerToRAM(currentLayerKey);
     }
 
     function updateColorbar() {
@@ -193,7 +204,6 @@
         ticks.map(v => `<small>${v}</small>`).join('');
     }
 
-    // True Cross-Dissolve di dalam weatherPane + indikator (memuat...)
     function renderStep(idx) {
       if (!manifest || !manifest.steps.length) return;
       idx = (idx + manifest.steps.length) % manifest.steps.length;
@@ -209,44 +219,27 @@
         return;
       }
 
+      labelEl.textContent = step.time;
       const cacheTag = '?t=' + (manifest.v || Date.now());
-      const imgUrl = file + cacheTag;
-      const myToken = ++renderToken;
+      const rawUrl = file + cacheTag;
+      const fastUrl = blobCache.get(rawUrl) || rawUrl;
 
-      labelEl.textContent = step.time + ' (memuat...)';
-
-      const incoming = L.imageOverlay(imgUrl, manifest.bounds, {
-        opacity: 0,
-        pane: 'weatherPane',
-        className: 'dissolve-layer'
-      }).addTo(map);
-
-      incoming.on('load', () => {
-        if (myToken !== renderToken) {
-          map.removeLayer(incoming);
-          return;
-        }
-        labelEl.textContent = step.time;
-        incoming.bringToFront();
-        requestAnimationFrame(() => {
-          incoming.setOpacity(1);
-        });
-
-        const old = activeOverlay;
-        activeOverlay = incoming;
-        if (old && old !== incoming) {
-          setTimeout(() => {
-            if (map.hasLayer(old)) map.removeLayer(old);
-          }, 380);
-        }
-      });
+      if (activeOverlay) {
+        activeOverlay.setUrl(fastUrl);
+        activeOverlay.setOpacity(1);
+      } else {
+        activeOverlay = L.imageOverlay(fastUrl, manifest.bounds, {
+          opacity: 1,
+          pane: 'weatherPane'
+        }).addTo(map);
+      }
     }
 
     layerSelect.addEventListener('change', (e) => {
       currentLayerKey = e.target.value;
       updateColorbar();
       renderStep(currentStep);
-      preloadActiveLayer();
+      preloadLayerToRAM(currentLayerKey);
     });
 
     timeSlider.addEventListener('input', (e) => renderStep(parseInt(e.target.value)));
@@ -266,7 +259,7 @@
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
           renderStep(currentStep + 1);
-        }, 850);
+        }, 400);
       }
     });
 
