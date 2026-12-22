@@ -47,6 +47,11 @@
     button:hover { background: #0b5ed7; }
     input[type="range"] { width: 100%; cursor: pointer; }
     #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid #ddd; }
+
+    /* Transisi True Cross-Dissolve */
+    .leaflet-image-layer.dissolve-layer {
+      transition: opacity 0.35s ease-in-out;
+    }
   </style>
 </head>
 <body>
@@ -165,7 +170,7 @@
         ticks.map(v => `<small>${v}</small>`).join('');
     }
 
-    // Instant Swap + Preload: gambar dimuat dulu di memori lalu ditukar langsung (tanpa kilatan putih)
+    // True Cross-Dissolve: layer lama tetap penuh sampai layer baru selesai fade-in
     function renderStep(idx) {
       if (!manifest || !manifest.steps.length) return;
       idx = (idx + manifest.steps.length) % manifest.steps.length;
@@ -187,21 +192,31 @@
       const imgUrl = file + cacheTag;
       const myToken = ++renderToken;
 
-      const img = new Image();
-      img.onload = () => {
-        if (myToken !== renderToken) return;
-        if (activeOverlay) {
-          activeOverlay.setUrl(imgUrl);
-          activeOverlay.setOpacity(targetOpacity);
-        } else {
-          activeOverlay = L.imageOverlay(imgUrl, manifest.bounds, {
-            opacity: targetOpacity
-          }).addTo(map);
-        }
-      };
-      img.src = imgUrl;
+      const incoming = L.imageOverlay(imgUrl, manifest.bounds, {
+        opacity: 0,
+        className: 'dissolve-layer'
+      }).addTo(map);
 
-      // Preload 1 langkah berikutnya secara diam-diam agar Play/Next terasa instan
+      incoming.on('load', () => {
+        if (myToken !== renderToken) {
+          map.removeLayer(incoming);
+          return;
+        }
+        incoming.bringToFront();
+        requestAnimationFrame(() => {
+          incoming.setOpacity(targetOpacity);
+        });
+
+        const old = activeOverlay;
+        activeOverlay = incoming;
+        if (old && old !== incoming) {
+          setTimeout(() => {
+            if (map.hasLayer(old)) map.removeLayer(old);
+          }, 380);
+        }
+      });
+
+      // Preload 1 langkah berikutnya agar animasi Play/Next tetap halus
       const nextStep = manifest.steps[(idx + 1) % manifest.steps.length];
       if (nextStep && nextStep[currentLayerKey]) {
         const pre = new Image();
@@ -232,7 +247,7 @@
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
           renderStep(currentStep + 1);
-        }, 450);
+        }, 850);
       }
     });
 
