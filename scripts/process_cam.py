@@ -21,7 +21,7 @@ LAT_MIN, LAT_MAX = -15.0, 60.0
 LON_MIN, LON_MAX = 70.0, 160.0
 
 # Level suhu potensial (K) yang akan dihitung & ditampilkan di dropdown
-PT_LEVELS = np.array([280.0, 290.0, 298.0, 300.0, 310.0], dtype=np.float32)
+PT_LEVELS = np.array([280.0, 290.0, 300.0, 310.0], dtype=np.float32)
 
 # Level tekanan ECMWF Open Data (urut bawah ke atas: 1000 -> 50 hPa)
 P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
