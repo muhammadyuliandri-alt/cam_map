@@ -282,8 +282,8 @@ efi:
           retention-days: 1
   
   deploy:
-    needs: [cam, mfc]
-    if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success')
+    needs: [cam, mfc, efi]
+    if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success' || needs.efi.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -302,6 +302,13 @@ efi:
         with:
           name: mfc-data
           path: tmp_mfc
+
+      - name: Download artefak EFI
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: efi-data
+          path: tmp_efi
 
       - name: Gabungkan PNG, vektor, dan manifest.json
         run: |
