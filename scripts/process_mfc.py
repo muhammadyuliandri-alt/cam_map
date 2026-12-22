@@ -13,7 +13,8 @@ os.makedirs(OUT_DIR, exist_ok=True)
 # Samakan domain & rentang waktu dengan scripts/process_cam.py
 LAT_MIN, LAT_MAX = -15.0, 60.0
 LON_MIN, LON_MAX = 70.0, 160.0
-STEPS = [0, 12, 24, 36, 48, 60, 72]
+# 6 hari penuh per 3 jam (0, 3, 6, ..., 144 jam = 49 step)
+STEPS = list(range(0, 145, 3))
 
 # True  : hitung MFC 925 hPa, MFC 850 hPa, dan VIMFC 1000–300 hPa (8 level)
 # False : hanya MFC 925 & 850 hPa (unduhan jauh lebih cepat)
