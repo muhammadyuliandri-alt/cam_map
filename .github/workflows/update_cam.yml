@@ -8,12 +8,11 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   cam:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,69 +31,8 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Cek siklus terbaru ECMWF (CAM)
-        id: meta
-        run: python -u scripts/process_cam.py --check
-
-      - name: Restore cache data CAM
-        id: cam-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: cache_cam
-          key: ${{ steps.meta.outputs.cache_key }}
-
-      - name: Unduh & potong data CAM (skip jika siklus sama)
-        if: steps.cam-cache.outputs.cache-hit != 'true'
-        run: python -u scripts/process_cam.py --download --init-tag "${{ steps.meta.outputs.init_tag }}"
-
-      - name: Simpan cache data CAM baru
-        if: steps.cam-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: cache_cam
-          key: ${{ steps.meta.outputs.cache_key }}
-
-      - name: Hapus cache model CAM lama
-        if: steps.cam-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CACHE_PREFIX: ${{ steps.meta.outputs.cleanup_prefix }}
-          KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
-        run: |
-          python3 - <<'EOF'
-          import json
-          import os
-          import subprocess
-
-          repo = os.environ["GITHUB_REPOSITORY"]
-          prefix = os.environ["CACHE_PREFIX"]
-          keep_key = os.environ["KEEP_KEY"]
-
-          to_delete = []
-          for page in range(1, 11):
-              out = subprocess.check_output(
-                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"],
-                  text=True,
-              )
-              caches = json.loads(out).get("actions_caches", [])
-              if not caches:
-                  break
-              for c in caches:
-                  key = c.get("key", "")
-                  if key.startswith(prefix) and key != keep_key:
-                      to_delete.append((c.get("id"), key))
-
-          for cid, key in to_delete:
-              print(f"Menghapus cache lama: {key} (id={cid})")
-              subprocess.check_call(
-                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"]
-              )
-          print(f"Total cache lama dihapus: {len(to_delete)}")
-          EOF
-
-      - name: Hitung CAM & buat gambar PNG
-        run: python -u scripts/process_cam.py --process
+      - name: Jalankan skrip pengolah CAM
+        run: python -u scripts/process_cam.py
 
       - name: Upload artefak CAM
         uses: actions/upload-artifact@v4
@@ -103,7 +41,38 @@ jobs:
           path: web/data
           retention-days: 1
 
-analysis:
+  mfc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system library ecCodes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes0 libeccodes-dev
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Jalankan skrip pengolah MFC
+        run: python -u scripts/process_mfc.py
+
+      - name: Upload artefak MFC
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfc-data
+          path: web_mfc/data
+          retention-days: 1
+
+  analysis:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true
@@ -134,102 +103,9 @@ analysis:
           name: analysis-data
           path: web_analysis/data
           retention-days: 1
-  
-  mfc:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    continue-on-error: true
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install system library ecCodes
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libeccodes0 libeccodes-dev
-
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
-
-      - name: Cek siklus terbaru ECMWF (MFC)
-        id: meta
-        run: python -u scripts/process_mfc.py --check
-
-      - name: Restore cache data MFC
-        id: mfc-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: cache_mfc
-          key: ${{ steps.meta.outputs.cache_key }}
-
-      - name: Unduh & potong data MFC (skip jika siklus sama)
-        if: steps.mfc-cache.outputs.cache-hit != 'true'
-        run: python -u scripts/process_mfc.py --download --init-tag "${{ steps.meta.outputs.init_tag }}"
-
-      - name: Simpan cache data MFC baru
-        if: steps.mfc-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: cache_mfc
-          key: ${{ steps.meta.outputs.cache_key }}
-
-      - name: Hapus cache model MFC lama
-        if: steps.mfc-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CACHE_PREFIX: ${{ steps.meta.outputs.cleanup_prefix }}
-          KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
-        run: |
-          python3 - <<'EOF'
-          import json
-          import os
-          import subprocess
-
-          repo = os.environ["GITHUB_REPOSITORY"]
-          prefix = os.environ["CACHE_PREFIX"]
-          keep_key = os.environ["KEEP_KEY"]
-
-          to_delete = []
-          for page in range(1, 11):
-              out = subprocess.check_output(
-                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"],
-                  text=True,
-              )
-              caches = json.loads(out).get("actions_caches", [])
-              if not caches:
-                  break
-              for c in caches:
-                  key = c.get("key", "")
-                  if key.startswith(prefix) and key != keep_key:
-                      to_delete.append((c.get("id"), key))
-
-          for cid, key in to_delete:
-              print(f"Menghapus cache lama: {key} (id={cid})")
-              subprocess.check_call(
-                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"]
-              )
-          print(f"Total cache lama dihapus: {len(to_delete)}")
-          EOF
-
-      - name: Hitung MFC & buat gambar PNG + vektor
-        run: python -u scripts/process_mfc.py --process
-
-      - name: Upload artefak MFC
-        uses: actions/upload-artifact@v4
-        with:
-          name: mfc-data
-          path: web_mfc/data
-          retention-days: 1
 
   deploy:
-    needs: [cam, analysis, mfc]
+    needs: [cam, mfc, analysis]
     if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success')
     runs-on: ubuntu-latest
     steps:
@@ -250,70 +126,75 @@ analysis:
           name: mfc-data
           path: tmp_mfc
 
+      - name: Download artefak Analisis
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: analysis-data
+          path: tmp_analysis
+
       - name: Gabungkan PNG, vektor, dan manifest.json
         run: |
-          python3 - <<'EOF'
-          import json
-          import os
-          import shutil
+          python - << 'EOF'
+          import os, json, re, shutil
 
           os.makedirs("web/data", exist_ok=True)
           cam_path = "web/data/manifest.json"
           mfc_path = "tmp_mfc/mfc_manifest.json"
+          an_path = "tmp_analysis/analysis_manifest.json"
 
+          def norm_time(s):
+              m = re.match(r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})", s or "")
+              return m.group(1) if m else s
+
+          # 1. Salin semua file dari MFC ke web/data
           if os.path.isdir("tmp_mfc"):
               for fn in os.listdir("tmp_mfc"):
-                  if fn.endswith(".png") or (fn.startswith("vec_") and fn.endswith(".json")):
-                      shutil.copy2(os.path.join("tmp_mfc", fn), os.path.join("web/data", fn))
+                  if fn.endswith(".png") or fn.endswith(".json"):
+                      if fn != "mfc_manifest.json":
+                          shutil.copy2(os.path.join("tmp_mfc", fn), os.path.join("web/data", fn))
 
-          has_cam = os.path.exists(cam_path)
-          has_mfc = os.path.exists(mfc_path)
-
-          if has_cam and has_mfc:
+          # 2. Gabungkan manifest CAM dan MFC
+          if os.path.exists(cam_path):
               with open(cam_path) as f:
-                  cam_m = json.load(f)
+                  merged = json.load(f)
+          elif os.path.exists(mfc_path):
+              with open(mfc_path) as f:
+                  merged = json.load(f)
+          else:
+              merged = {"updated_at": "", "bounds": [[-15, 70], [60, 160]], "layers": {}, "steps": []}
+
+          if os.path.exists(cam_path) and os.path.exists(mfc_path):
               with open(mfc_path) as f:
                   mfc_m = json.load(f)
-
-              mfc_by_time = {s["time"]: s for s in mfc_m.get("steps", [])}
-              matched = 0
-              for s in cam_m.get("steps", []):
-                  ms = mfc_by_time.get(s["time"])
-                  if ms:
-                      matched += 1
-                      for k, v in ms.items():
+              for k, v in mfc_m.get("layers", {}).items():
+                  merged.setdefault("layers", {})[k] = v
+              mfc_by_time = {norm_time(s.get("time")): s for s in mfc_m.get("steps", [])}
+              for s in merged.get("steps", []):
+                  nt = norm_time(s.get("time"))
+                  if nt in mfc_by_time:
+                      for k, v in mfc_by_time[nt].items():
                           if k != "time":
                               s[k] = v
 
-              if matched > 0:
-                  merged_layers = {}
-                  merged_layers.update(cam_m.get("layers", {}))
-                  merged_layers.update(mfc_m.get("layers", {}))
-                  cam_m["layers"] = merged_layers
-                  if "vec_grid" in mfc_m:
-                      cam_m["vec_grid"] = mfc_m["vec_grid"]
-                  print(f"Berhasil menggabungkan CAM + MFC ({matched} step cocok).")
-              else:
-                  print(
-                      f"PERINGATAN: Tidak ada timestamp cocok "
-                      f"(CAM run {cam_m.get('updated_at')} vs MFC run {mfc_m.get('updated_at')}); "
-                      f"layer MFC dilewati untuk run ini."
-                  )
+          # 3. Salin semua PNG Analisis 3 hari ke belakang & letakkan di awal timeline
+          if os.path.isdir("tmp_analysis"):
+              for fn in os.listdir("tmp_analysis"):
+                  if fn.endswith(".png"):
+                      shutil.copy2(os.path.join("tmp_analysis", fn), os.path.join("web/data", fn))
 
-              with open(cam_path, "w") as f:
-                  json.dump(cam_m, f, indent=2)
-          elif has_mfc:
-              shutil.copy2(mfc_path, cam_path)
-              print("Hanya MFC tersedia; manifest MFC dipakai.")
-          elif has_cam:
-              print("Hanya CAM tersedia; manifest CAM dipakai.")
-          else:
-              raise SystemExit("Tidak ada output CAM maupun MFC yang berhasil dibuat.")
+          if os.path.exists(an_path):
+              with open(an_path) as f:
+                  an_m = json.load(f)
+              an_steps = an_m.get("steps", [])
+              merged["steps"] = an_steps + merged.get("steps", [])
+              print(f"Berhasil menambahkan {len(an_steps)} step analisis 3 hari ke belakang.")
+
+          with open(cam_path, "w") as f:
+              json.dump(merged, f, indent=2)
+          print("Gabung manifest selesai! Total step:", len(merged.get("steps", [])))
           EOF
 
       - name: Deploy ke GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./web
-          force_orphan: true
