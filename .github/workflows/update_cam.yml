@@ -1,4 +1,4 @@
-name: Update CAM & MFC Forecast
+name: Update CAM, MFC & EFI Forecast
 
 on:
   schedule:
@@ -196,7 +196,7 @@ jobs:
           path: web_mfc/data
           retention-days: 1
 
-efi:
+  efi:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -249,14 +249,19 @@ efi:
           KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
         run: |
           python3 - <<'EOF'
-          import json, os, subprocess
+          import json
+          import os
+          import subprocess
+
           repo = os.environ["GITHUB_REPOSITORY"]
           prefix = os.environ["CACHE_PREFIX"]
           keep_key = os.environ["KEEP_KEY"]
+
           to_delete = []
           for page in range(1, 11):
               out = subprocess.check_output(
-                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"], text=True
+                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"],
+                  text=True,
               )
               caches = json.loads(out).get("actions_caches", [])
               if not caches:
@@ -265,9 +270,12 @@ efi:
                   key = c.get("key", "")
                   if key.startswith(prefix) and key != keep_key:
                       to_delete.append((c.get("id"), key))
+
           for cid, key in to_delete:
               print(f"Menghapus cache lama: {key} (id={cid})")
-              subprocess.check_call(["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"])
+              subprocess.check_call(
+                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"]
+              )
           print(f"Total cache lama dihapus: {len(to_delete)}")
           EOF
 
@@ -280,7 +288,7 @@ efi:
           name: efi-data
           path: web_efi/data
           retention-days: 1
-  
+
   deploy:
     needs: [cam, mfc, efi]
     if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success' || needs.efi.result == 'success')
@@ -320,25 +328,53 @@ efi:
           os.makedirs("web/data", exist_ok=True)
           cam_path = "web/data/manifest.json"
           mfc_path = "tmp_mfc/mfc_manifest.json"
+          efi_path = "tmp_efi/efi_manifest.json"
 
+          def norm_time(t):
+              return t.split(" (+")[0].strip()
+
+          # 1. Salin PNG & vektor MFC
           if os.path.isdir("tmp_mfc"):
               for fn in os.listdir("tmp_mfc"):
                   if fn.endswith(".png") or (fn.startswith("vec_") and fn.endswith(".json")):
                       shutil.copy2(os.path.join("tmp_mfc", fn), os.path.join("web/data", fn))
 
+          # 2. Salin PNG EFI
+          if os.path.isdir("tmp_efi"):
+              for fn in os.listdir("tmp_efi"):
+                  if fn.endswith(".png"):
+                      shutil.copy2(os.path.join("tmp_efi", fn), os.path.join("web/data", fn))
+
           has_cam = os.path.exists(cam_path)
           has_mfc = os.path.exists(mfc_path)
+          has_efi = os.path.exists(efi_path)
 
-          if has_cam and has_mfc:
+          if not (has_cam or has_mfc or has_efi):
+              raise SystemExit("Tidak ada output CAM, MFC, maupun EFI yang berhasil dibuat.")
+
+          # Tentukan manifest dasar
+          if has_cam:
               with open(cam_path) as f:
-                  cam_m = json.load(f)
+                  merged = json.load(f)
+              print(f"Dasar manifest: CAM ({merged.get('updated_at')})")
+          elif has_mfc:
+              with open(mfc_path) as f:
+                  merged = json.load(f)
+              print(f"Dasar manifest: MFC ({merged.get('updated_at')})")
+          else:
+              with open(efi_path) as f:
+                  merged = json.load(f)
+              print(f"Dasar manifest: EFI ({merged.get('updated_at')})")
+
+          # 3. Gabungkan MFC ke manifest dasar
+          if has_cam and has_mfc:
               with open(mfc_path) as f:
                   mfc_m = json.load(f)
 
-              mfc_by_time = {s["time"]: s for s in mfc_m.get("steps", [])}
+              mfc_by_time = {norm_time(s["time"]): s for s in mfc_m.get("steps", [])}
               matched = 0
-              for s in cam_m.get("steps", []):
-                  ms = mfc_by_time.get(s["time"])
+              for s in merged.get("steps", []):
+                  ms = mfc_by_time.get(norm_time(s["time"]))
                   if ms:
                       matched += 1
                       for k, v in ms.items():
@@ -346,29 +382,44 @@ efi:
                               s[k] = v
 
               if matched > 0:
-                  merged_layers = {}
-                  merged_layers.update(cam_m.get("layers", {}))
-                  merged_layers.update(mfc_m.get("layers", {}))
-                  cam_m["layers"] = merged_layers
+                  merged.setdefault("layers", {}).update(mfc_m.get("layers", {}))
                   if "vec_grid" in mfc_m:
-                      cam_m["vec_grid"] = mfc_m["vec_grid"]
-                  print(f"Berhasil menggabungkan CAM + MFC ({matched} step cocok).")
+                      merged["vec_grid"] = mfc_m["vec_grid"]
+                  print(f"Berhasil menggabungkan MFC ({matched} step cocok).")
               else:
                   print(
-                      f"PERINGATAN: Tidak ada timestamp cocok "
-                      f"(CAM run {cam_m.get('updated_at')} vs MFC run {mfc_m.get('updated_at')}); "
+                      f"PERINGATAN: Tidak ada timestamp MFC cocok "
+                      f"(CAM run {merged.get('updated_at')} vs MFC run {mfc_m.get('updated_at')}); "
                       f"layer MFC dilewati untuk run ini."
                   )
 
-              with open(cam_path, "w") as f:
-                  json.dump(cam_m, f, indent=2)
-          elif has_mfc:
-              shutil.copy2(mfc_path, cam_path)
-              print("Hanya MFC tersedia; manifest MFC dipakai.")
-          elif has_cam:
-              print("Hanya CAM tersedia; manifest CAM dipakai.")
-          else:
-              raise SystemExit("Tidak ada output CAM maupun MFC yang berhasil dibuat.")
+          # 4. Gabungkan EFI ke manifest dasar
+          if (has_cam or has_mfc) and has_efi:
+              with open(efi_path) as f:
+                  efi_m = json.load(f)
+
+              efi_by_time = {norm_time(s["time"]): s for s in efi_m.get("steps", [])}
+              matched_efi = 0
+              for s in merged.get("steps", []):
+                  es = efi_by_time.get(norm_time(s["time"]))
+                  if es:
+                      matched_efi += 1
+                      for k, v in es.items():
+                          if k != "time":
+                              s[k] = v
+
+              if matched_efi > 0:
+                  merged.setdefault("layers", {}).update(efi_m.get("layers", {}))
+                  print(f"Berhasil menggabungkan EFI ({matched_efi} step cocok).")
+              else:
+                  print(
+                      f"PERINGATAN: Tidak ada timestamp EFI cocok "
+                      f"(run {merged.get('updated_at')} vs EFI run {efi_m.get('updated_at')}); "
+                      f"layer EFI dilewati untuk run ini."
+                  )
+
+          with open(cam_path, "w") as f:
+              json.dump(merged, f, indent=2)
           EOF
 
       - name: Deploy ke GitHub Pages
