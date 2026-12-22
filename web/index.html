@@ -3,35 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prakiraan Cold Air Mass & MFC (ECMWF IFS)</title>
+  <title>Prakiraan Cold Air Mass & Hujan Ekstrem (ECMWF IFS)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body, html { margin: 0; padding: 0; height: 100%; font-family: system-ui, sans-serif; }
     #map { width: 100%; height: 100%; background: #eef2f5; }
     .panel {
-      position: absolute; z-index: 1000; box-sizing: border-box;
-      background: rgba(255, 255, 255, 0.94);
+      position: absolute; z-index: 1000; background: rgba(255, 255, 255, 0.94);
       padding: 12px 16px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.15);
     }
-    #menu-toggle {
-      position: absolute; top: 14px; right: 14px; z-index: 1001;
-      width: 42px; height: 42px; padding: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: rgba(255, 255, 255, 0.94); color: #222;
-      border: 1px solid #d0d7de; border-radius: 10px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
-      cursor: pointer;
-    }
-    #menu-toggle:hover { background: #fff; }
-    #menu-toggle svg {
-      width: 22px; height: 22px; stroke: currentColor;
-      stroke-width: 2.2; stroke-linecap: round; fill: none;
-    }
-    #top-panel {
-      top: 64px; right: 14px; width: 260px; max-width: calc(100vw - 28px);
-      display: none;
-    }
-    #top-panel.open { display: block; }
+    #top-panel { top: 14px; right: 14px; width: 255px; }
     #bottom-panel {
       bottom: 20px; left: 50%; transform: translateX(-50%);
       width: min(90%, 560px); display: flex; flex-direction: column; gap: 8px;
@@ -51,10 +32,8 @@
 <body>
   <div id="map"></div>
 
-  <button id="menu-toggle" type="button" aria-label="Buka panel kontrol" aria-expanded="false" aria-controls="top-panel"></button>
-
   <div id="top-panel" class="panel">
-    <h3>CAM &amp; MFC (IFS)</h3>
+    <h3>Cold Air Mass & EFI (IFS)</h3>
     <small id="updated-text">Memuat data...</small>
     <div style="margin-top: 10px;">
       <select id="layer-select" style="width: 100%;"></select>
@@ -83,62 +62,34 @@
     }).addTo(map);
 
     let manifest = null, currentLayerKey = 'cam_280', currentStep = 0, overlay = null, timer = null;
+    let activeSteps = [];
 
-    const menuToggle = document.getElementById('menu-toggle');
-    const topPanel = document.getElementById('top-panel');
     const layerSelect = document.getElementById('layer-select');
     const timeSlider = document.getElementById('time-slider');
     const opacitySlider = document.getElementById('opacity-slider');
     const playBtn = document.getElementById('play-btn');
 
-    const ICON_MENU = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>';
-    const ICON_CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>';
-
-    function setMenuOpen(isOpen) {
-      topPanel.classList.toggle('open', isOpen);
-      menuToggle.innerHTML = isOpen ? ICON_CLOSE : ICON_MENU;
-      menuToggle.setAttribute('aria-expanded', String(isOpen));
-      menuToggle.setAttribute('aria-label', isOpen ? 'Tutup panel kontrol' : 'Buka panel kontrol');
+    function getStepsForLayer(layerKey) {
+      if (!manifest || !manifest.steps) return [];
+      if (layerKey.startsWith('efi_')) {
+        return manifest.steps
+          .map((s, idx) => (s[layerKey] ? idx : -1))
+          .filter(idx => idx !== -1);
+      }
+      return manifest.steps.map((_, idx) => idx);
     }
 
-    setMenuOpen(false);
-    menuToggle.addEventListener('click', () => {
-      setMenuOpen(!topPanel.classList.contains('open'));
-    });
+    function syncSliderForLayer(preferManifestIdx = 0) {
+      activeSteps = getStepsForLayer(currentLayerKey);
+      timeSlider.min = 0;
+      timeSlider.max = Math.max(0, activeSteps.length - 1);
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && topPanel.classList.contains('open')) {
-        setMenuOpen(false);
+      let pos = activeSteps.indexOf(preferManifestIdx);
+      if (pos === -1) {
+        pos = activeSteps.findIndex(idx => idx >= preferManifestIdx);
+        if (pos === -1) pos = 0;
       }
-    });
-
-    map.on('click', () => {
-      if (topPanel.classList.contains('open')) {
-        setMenuOpen(false);
-      }
-    });
-
-    async function init() {
-      const res = await fetch('data/manifest.json?t=' + Date.now());
-      manifest = await res.json();
-
-      document.getElementById('updated-text').textContent = 'Run: ' + manifest.updated_at;
-      Object.entries(manifest.layers).forEach(([key, cfg]) => {
-        const opt = document.createElement('option');
-        opt.value = key;
-        opt.textContent = cfg.label;
-        layerSelect.appendChild(opt);
-      });
-
-      if (!manifest.layers[currentLayerKey]) {
-        currentLayerKey = Object.keys(manifest.layers)[0];
-      }
-      layerSelect.value = currentLayerKey;
-
-      timeSlider.max = manifest.steps.length - 1;
-      map.fitBounds(manifest.bounds);
-      updateColorbar();
-      renderStep(0);
+      return pos;
     }
 
     function updateColorbar() {
@@ -149,10 +100,17 @@
         ticks.map(v => `<small>${v}</small>`).join('');
     }
 
-    function renderStep(idx) {
-      currentStep = idx;
-      const step = manifest.steps[idx];
-      timeSlider.value = idx;
+    function renderStep(sliderPos) {
+      if (!activeSteps.length) {
+        document.getElementById('time-label').textContent = 'Data belum tersedia';
+        if (overlay) overlay.setOpacity(0);
+        return;
+      }
+
+      currentStep = Math.max(0, Math.min(sliderPos, activeSteps.length - 1));
+      const manifestIdx = activeSteps[currentStep];
+      const step = manifest.steps[manifestIdx];
+      timeSlider.value = currentStep;
 
       const file = step[currentLayerKey];
       const labelEl = document.getElementById('time-label');
@@ -174,13 +132,39 @@
       }
     }
 
+    async function init() {
+      const res = await fetch('data/manifest.json?t=' + Date.now());
+      manifest = await res.json();
+
+      document.getElementById('updated-text').textContent = 'Run: ' + manifest.updated_at;
+      Object.entries(manifest.layers).forEach(([key, cfg]) => {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = cfg.label;
+        layerSelect.appendChild(opt);
+      });
+
+      if (!manifest.layers[currentLayerKey]) {
+        currentLayerKey = Object.keys(manifest.layers)[0];
+      }
+      layerSelect.value = currentLayerKey;
+
+      map.fitBounds(manifest.bounds);
+      updateColorbar();
+      const startPos = syncSliderForLayer(0);
+      renderStep(startPos);
+    }
+
     layerSelect.addEventListener('change', (e) => {
+      const prevManifestIdx = activeSteps[currentStep] ?? 0;
       currentLayerKey = e.target.value;
       updateColorbar();
-      renderStep(currentStep);
+      const newPos = syncSliderForLayer(prevManifestIdx);
+      renderStep(newPos);
     });
 
     timeSlider.addEventListener('input', (e) => renderStep(parseInt(e.target.value)));
+
     opacitySlider.addEventListener('input', (e) => {
       if (overlay) overlay.setOpacity(parseFloat(e.target.value));
     });
@@ -193,8 +177,9 @@
       } else {
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
-          renderStep((currentStep + 1) % manifest.steps.length);
-        }, 400);
+          if (!activeSteps.length) return;
+          renderStep((currentStep + 1) % activeSteps.length);
+        }, 700);
       }
     });
 
