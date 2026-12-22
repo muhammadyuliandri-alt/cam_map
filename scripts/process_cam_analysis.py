@@ -19,8 +19,9 @@ LON_MIN, LON_MAX = 70.0, 160.0
 PT_LEVELS = np.array([280.0, 290.0, 298.0, 300.0, 310.0], dtype=np.float32)
 P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250]
 
-# Rentang analisis ke belakang: 3 hari (72 jam) per 6 jam = 12 titik waktu
-DAYS_BACK = 3
+# Maksimalkan hingga 4 hari ke belakang (16 titik waktu per 6 jam).
+# Siklus yang sudah terhapus (404) di AWS/Google akan otomatis di-[skip].
+DAYS_BACK = 4
 INTERVAL_HOURS = 6
 
 # Skala warna sama dengan CAM prakiraan
