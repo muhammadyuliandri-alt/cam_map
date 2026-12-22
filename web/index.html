@@ -92,6 +92,11 @@
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
+    // Pane khusus agar transparansi diaplikasikan SEKALI setelah dissolve selesai (anti terang-redup)
+    const overlayPane = map.createPane('weatherPane');
+    overlayPane.style.zIndex = 400;
+    overlayPane.style.opacity = document.getElementById('opacity-slider').value;
+
     let manifest = null,
         currentLayerKey = 'cam_280',
         currentStep = 0,
@@ -170,7 +175,7 @@
         ticks.map(v => `<small>${v}</small>`).join('');
     }
 
-    // True Cross-Dissolve: layer lama tetap penuh sampai layer baru selesai fade-in
+    // True Cross-Dissolve di dalam weatherPane (semua layer di dalam pane selalu opacity 1)
     function renderStep(idx) {
       if (!manifest || !manifest.steps.length) return;
       idx = (idx + manifest.steps.length) % manifest.steps.length;
@@ -187,13 +192,13 @@
       }
 
       labelEl.textContent = step.time;
-      const targetOpacity = parseFloat(opacitySlider.value);
       const cacheTag = '?t=' + (manifest.v || Date.now());
       const imgUrl = file + cacheTag;
       const myToken = ++renderToken;
 
       const incoming = L.imageOverlay(imgUrl, manifest.bounds, {
         opacity: 0,
+        pane: 'weatherPane',
         className: 'dissolve-layer'
       }).addTo(map);
 
@@ -204,7 +209,7 @@
         }
         incoming.bringToFront();
         requestAnimationFrame(() => {
-          incoming.setOpacity(targetOpacity);
+          incoming.setOpacity(1);
         });
 
         const old = activeOverlay;
@@ -232,7 +237,7 @@
 
     timeSlider.addEventListener('input', (e) => renderStep(parseInt(e.target.value)));
     opacitySlider.addEventListener('input', (e) => {
-      if (activeOverlay) activeOverlay.setOpacity(parseFloat(e.target.value));
+      overlayPane.style.opacity = e.target.value;
     });
 
     prevBtn.addEventListener('click', () => renderStep(currentStep - 1));
