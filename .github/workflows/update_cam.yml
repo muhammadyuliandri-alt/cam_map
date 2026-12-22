@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   cam:
@@ -23,15 +24,39 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install ecmwf-opendata untuk cek siklus CAM
+        run: pip install ecmwf-opendata
+
+      - name: Cek siklus CAM terbaru
+        id: check
+        run: |
+          INIT_TAG=$(python -c "
+          from ecmwf.opendata import Client
+          c = Client(source='aws', resol='0p25')
+          print(c.latest(stream='oper', type='fc', step=144, param='t', levtype='pl', levelist=[1000,925,850]).strftime('%Y%m%d-%H'))
+          ")
+          echo "cache_key=cam-data-${INIT_TAG}" >> $GITHUB_OUTPUT
+          echo "Siklus CAM terbaru: $INIT_TAG"
+
+      - name: Restore cache CAM
+        id: cache_cam
+        uses: actions/cache@v4
+        with:
+          path: web/data
+          key: ${{ steps.check.outputs.cache_key }}
+
       - name: Install system library ecCodes
+        if: steps.cache_cam.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
 
       - name: Install Python dependencies
+        if: steps.cache_cam.outputs.cache-hit != 'true'
         run: pip install -r requirements.txt
 
-      - name: Jalankan skrip pengolah CAM
+      - name: Unduh & hitung data CAM (skip jika siklus sama)
+        if: steps.cache_cam.outputs.cache-hit != 'true'
         run: python -u scripts/process_cam.py
 
       - name: Upload artefak CAM
@@ -54,15 +79,39 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install ecmwf-opendata untuk cek siklus MFC
+        run: pip install ecmwf-opendata
+
+      - name: Cek siklus MFC terbaru
+        id: check
+        run: |
+          INIT_TAG=$(python -c "
+          from ecmwf.opendata import Client
+          c = Client(source='aws', resol='0p25')
+          print(c.latest(stream='oper', type='fc', step=144, param='q', levtype='pl', levelist=[925,850]).strftime('%Y%m%d-%H'))
+          ")
+          echo "cache_key=mfc-data-${INIT_TAG}" >> $GITHUB_OUTPUT
+          echo "Siklus MFC terbaru: $INIT_TAG"
+
+      - name: Restore cache MFC
+        id: cache_mfc
+        uses: actions/cache@v4
+        with:
+          path: web_mfc/data
+          key: ${{ steps.check.outputs.cache_key }}
+
       - name: Install system library ecCodes
+        if: steps.cache_mfc.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
 
       - name: Install Python dependencies
+        if: steps.cache_mfc.outputs.cache-hit != 'true'
         run: pip install -r requirements.txt
 
-      - name: Jalankan skrip pengolah MFC
+      - name: Unduh & hitung data MFC (skip jika siklus sama)
+        if: steps.cache_mfc.outputs.cache-hit != 'true'
         run: python -u scripts/process_mfc.py
 
       - name: Upload artefak MFC
@@ -86,15 +135,39 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install ecmwf-opendata untuk cek siklus Analisis
+        run: pip install ecmwf-opendata
+
+      - name: Cek siklus Analisis terbaru
+        id: check
+        run: |
+          INIT_TAG=$(python -c "
+          from ecmwf.opendata import Client
+          c = Client(source='aws', resol='0p25')
+          print(c.latest(stream='oper', type='fc', step=0, param='t', levtype='pl', levelist=[1000,925,850]).strftime('%Y%m%d-%H'))
+          ")
+          echo "cache_key=an-cam-${INIT_TAG}" >> $GITHUB_OUTPUT
+          echo "Siklus Analisis terbaru: $INIT_TAG"
+
+      - name: Restore cache Analisis CAM
+        id: cache_an
+        uses: actions/cache@v4
+        with:
+          path: web_analysis/data
+          key: ${{ steps.check.outputs.cache_key }}
+
       - name: Install system library ecCodes
+        if: steps.cache_an.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
 
       - name: Install Python dependencies
+        if: steps.cache_an.outputs.cache-hit != 'true'
         run: pip install -r requirements.txt
 
-      - name: Unduh & hitung Analisis CAM 3 hari lalu
+      - name: Unduh & hitung Analisis CAM 3 hari lalu (skip jika siklus sama)
+        if: steps.cache_an.outputs.cache-hit != 'true'
         run: python -u scripts/process_cam_analysis.py
 
       - name: Upload artefak Analisis CAM
