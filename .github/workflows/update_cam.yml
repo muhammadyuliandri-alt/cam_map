@@ -35,7 +35,7 @@ jobs:
           c = Client(source='aws', resol='0p25')
           print(c.latest(stream='oper', type='fc', step=144, param='t', levtype='pl', levelist=[1000,925,850]).strftime('%Y%m%d-%H'))
           ")
-          echo "cache_key=cam-data-${INIT_TAG}" >> $GITHUB_OUTPUT
+          echo "cache_key=an-cam-4d-${INIT_TAG}" >> $GITHUB_OUTPUT
           echo "Siklus CAM terbaru: $INIT_TAG"
 
       - name: Restore cache CAM
