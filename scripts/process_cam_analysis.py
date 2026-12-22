@@ -171,3 +171,135 @@ def download_analysis(dt, primary_source):
     tag = dt.strftime("%Y%m%d_%H")
     pl_file = f"an_pl_{tag}.grib2"
     sfc_file = f"an_sfc_{tag}.grib2"
+    sources_try = [primary_source] + [s for s in SOURCES if s != primary_source]
+
+    # Jam 00 & 12 memakai stream="oper", jam 06 & 18 memakai stream="scda"
+    stream = "oper" if dt.hour in (0, 12) else "scda"
+    run_date = dt.strftime("%Y%m%d")
+
+    for src in sources_try:
+        try:
+            client = Client(source=src, resol="0p25")
+            client.retrieve(
+                date=run_date, time=dt.hour, stream=stream, type="fc", step=0,
+                param="t", levtype="pl", levelist=P_LEVELS, target=pl_file,
+            )
+            client.retrieve(
+                date=run_date, time=dt.hour, stream=stream, type="fc", step=0,
+                param=["2t", "sp"], levtype="sfc", target=sfc_file,
+            )
+            return dt, tag, pl_file, sfc_file
+        except Exception as exc:
+            for f in (pl_file, sfc_file):
+                if os.path.exists(f):
+                    os.remove(f)
+            print(f"  [retry] analisis {tag} ({stream}) di '{src}' gagal: {exc}", flush=True)
+            time.sleep(1)
+
+    print(f"  [skip] analisis {tag} tidak tersedia di semua mirror.", flush=True)
+    return dt, tag, None, None
+
+
+def read_arrays(pl_file, sfc_file):
+    ds_pl = xr.open_dataset(pl_file, engine="cfgrib", backend_kwargs={"indexpath": ""})
+    ds_t2m = xr.open_dataset(
+        sfc_file, engine="cfgrib",
+        backend_kwargs={"indexpath": "", "filter_by_keys": {"shortName": "2t"}},
+    )
+    ds_sp = xr.open_dataset(
+        sfc_file, engine="cfgrib",
+        backend_kwargs={"indexpath": "", "filter_by_keys": {"shortName": "sp"}},
+    )
+    try:
+        ds_pl = ds_pl.sortby(["latitude", "longitude"]).sel(
+            latitude=slice(LAT_MIN, LAT_MAX), longitude=slice(LON_MIN, LON_MAX)
+        )
+        ds_t2m = ds_t2m.sortby(["latitude", "longitude"]).sel(
+            latitude=slice(LAT_MIN, LAT_MAX), longitude=slice(LON_MIN, LON_MAX)
+        )
+        ds_sp = ds_sp.sortby(["latitude", "longitude"]).sel(
+            latitude=slice(LAT_MIN, LAT_MAX), longitude=slice(LON_MIN, LON_MAX)
+        )
+        ds_pl = ds_pl.sortby("isobaricInhPa", ascending=False)
+
+        t_arr = np.ascontiguousarray(
+            ds_pl["t"].transpose("isobaricInhPa", "latitude", "longitude").values, dtype=np.float32
+        )
+        t2m_key = "t2m" if "t2m" in ds_t2m else "2t"
+        ts_arr = np.ascontiguousarray(
+            ds_t2m[t2m_key].transpose("latitude", "longitude").values, dtype=np.float32
+        )
+        ps_arr = np.ascontiguousarray(
+            ds_sp["sp"].transpose("latitude", "longitude").values / 100.0, dtype=np.float32
+        )
+        return (
+            ds_pl["isobaricInhPa"].values.astype(np.float32),
+            ds_pl["latitude"].values.astype(np.float32),
+            ds_pl["longitude"].values.astype(np.float32),
+            t_arr, ts_arr, ps_arr,
+        )
+    finally:
+        ds_pl.close()
+        ds_t2m.close()
+        ds_sp.close()
+
+
+def main():
+    t0 = time.perf_counter()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for old_file in os.listdir(OUT_DIR):
+        if old_file.endswith(".png") or old_file == "analysis_manifest.json":
+            os.remove(os.path.join(OUT_DIR, old_file))
+
+    primary_src, latest_dt = find_latest_analysis_time()
+    n_steps = int((DAYS_BACK * 24) / INTERVAL_HOURS)
+    times = [latest_dt - timedelta(hours=INTERVAL_HOURS * i) for i in range(n_steps, 0, -1)]
+    print(f"Mengunduh {len(times)} waktu analisis (3 hari ke belakang)...", flush=True)
+
+    palette = build_palette(YLGNBU_STOPS, COLOR_BINS)
+    p_fac_cache = None
+    lut = None
+    bounds = [[LAT_MIN, LON_MIN], [LAT_MAX, LON_MAX]]
+    steps_map = {}
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = [pool.submit(download_analysis, dt, primary_src) for dt in times]
+        for fut in as_completed(futures):
+            dt, tag, pl_file, sfc_file = fut.result()
+            if not pl_file or not sfc_file:
+                continue
+            try:
+                p_ref, lats, lons, t_arr, ts_arr, ps_arr = read_arrays(pl_file, sfc_file)
+            finally:
+                for f in (pl_file, sfc_file):
+                    if os.path.exists(f):
+                        os.remove(f)
+
+            if p_fac_cache is None:
+                p_fac_cache = (np.float32(1000.0) / p_ref) ** np.float32(287.0 / 1004.5)
+                lut = build_mercator_lut(lats, lons)
+                bounds = lut[5]
+
+            dp_pt = compute_cam_dp(p_ref, p_fac_cache, PT_LEVELS, ps_arr, ts_arr, t_arr)
+            entry = {"time": f"{dt:%Y-%m-%d %H:%M UTC} (AN)"}
+            for idx, pt in enumerate(PT_LEVELS):
+                key = f"cam_{int(pt)}"
+                png_name = f"an_{key}_{tag}.png"
+                save_palette_png(dp_pt[idx], lut, palette, os.path.join(OUT_DIR, png_name))
+                entry[key] = f"data/{png_name}"
+
+            steps_map[dt] = entry
+            print(f"  ✓ Analisis {dt:%Y-%m-%d %H:%M UTC} selesai", flush=True)
+
+    manifest = {
+        "updated_at": f"{latest_dt:%Y-%m-%d %H:%M UTC}",
+        "bounds": bounds,
+        "steps": [steps_map[dt] for dt in sorted(steps_map)],
+    }
+    with open(os.path.join(OUT_DIR, "analysis_manifest.json"), "w") as f:
+        json.dump(manifest, f, separators=(",", ":"))
+    print(f"Selesai dalam {time.perf_counter() - t0:.1f} detik | {len(steps_map)} waktu analisis.", flush=True)
+
+
+if __name__ == "__main__":
+    main()
