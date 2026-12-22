@@ -4,10 +4,11 @@ on:
   schedule:
     # Jalan otomatis jam 07:00 UTC (14:00 WIB) & 19:00 UTC (02:00 WIB)
     - cron: '0 7,19 * * *'
-  workflow_dispatch: # Supaya Anda bisa klik "Run workflow" manual kapan saja
+  workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   cam:
@@ -23,7 +24,7 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: Install system library ecCodes (wajib untuk cfgrib)
+      - name: Install system library ecCodes
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
@@ -31,8 +32,69 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Jalankan skrip pengolah CAM
-        run: python -u scripts/process_cam.py
+      - name: Cek siklus terbaru ECMWF (CAM)
+        id: meta
+        run: python -u scripts/process_cam.py --check
+
+      - name: Restore cache data CAM
+        id: cam-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: cache_cam
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Unduh & potong data CAM (skip jika siklus sama)
+        if: steps.cam-cache.outputs.cache-hit != 'true'
+        run: python -u scripts/process_cam.py --download --init-tag "${{ steps.meta.outputs.init_tag }}"
+
+      - name: Simpan cache data CAM baru
+        if: steps.cam-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: cache_cam
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Hapus cache model CAM lama
+        if: steps.cam-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CACHE_PREFIX: ${{ steps.meta.outputs.cleanup_prefix }}
+          KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          prefix = os.environ["CACHE_PREFIX"]
+          keep_key = os.environ["KEEP_KEY"]
+
+          to_delete = []
+          for page in range(1, 11):
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"],
+                  text=True,
+              )
+              caches = json.loads(out).get("actions_caches", [])
+              if not caches:
+                  break
+              for c in caches:
+                  key = c.get("key", "")
+                  if key.startswith(prefix) and key != keep_key:
+                      to_delete.append((c.get("id"), key))
+
+          for cid, key in to_delete:
+              print(f"Menghapus cache lama: {key} (id={cid})")
+              subprocess.check_call(
+                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"]
+              )
+          print(f"Total cache lama dihapus: {len(to_delete)}")
+          EOF
+
+      - name: Hitung CAM & buat gambar PNG
+        run: python -u scripts/process_cam.py --process
 
       - name: Upload artefak CAM
         uses: actions/upload-artifact@v4
@@ -43,7 +105,7 @@ jobs:
 
   mfc:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     continue-on-error: true
     steps:
       - name: Checkout repository
@@ -55,7 +117,7 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: Install system library ecCodes (wajib untuk cfgrib)
+      - name: Install system library ecCodes
         run: |
           sudo apt-get update
           sudo apt-get install -y libeccodes0 libeccodes-dev
@@ -63,8 +125,69 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Jalankan skrip pengolah MFC
-        run: python -u scripts/process_mfc.py
+      - name: Cek siklus terbaru ECMWF (MFC)
+        id: meta
+        run: python -u scripts/process_mfc.py --check
+
+      - name: Restore cache data MFC
+        id: mfc-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: cache_mfc
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Unduh & potong data MFC (skip jika siklus sama)
+        if: steps.mfc-cache.outputs.cache-hit != 'true'
+        run: python -u scripts/process_mfc.py --download --init-tag "${{ steps.meta.outputs.init_tag }}"
+
+      - name: Simpan cache data MFC baru
+        if: steps.mfc-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: cache_mfc
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Hapus cache model MFC lama
+        if: steps.mfc-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CACHE_PREFIX: ${{ steps.meta.outputs.cleanup_prefix }}
+          KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          prefix = os.environ["CACHE_PREFIX"]
+          keep_key = os.environ["KEEP_KEY"]
+
+          to_delete = []
+          for page in range(1, 11):
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"],
+                  text=True,
+              )
+              caches = json.loads(out).get("actions_caches", [])
+              if not caches:
+                  break
+              for c in caches:
+                  key = c.get("key", "")
+                  if key.startswith(prefix) and key != keep_key:
+                      to_delete.append((c.get("id"), key))
+
+          for cid, key in to_delete:
+              print(f"Menghapus cache lama: {key} (id={cid})")
+              subprocess.check_call(
+                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"]
+              )
+          print(f"Total cache lama dihapus: {len(to_delete)}")
+          EOF
+
+      - name: Hitung MFC & buat gambar PNG + vektor
+        run: python -u scripts/process_mfc.py --process
 
       - name: Upload artefak MFC
         uses: actions/upload-artifact@v4
@@ -95,7 +218,7 @@ jobs:
           name: mfc-data
           path: tmp_mfc
 
-      - name: Gabungkan PNG dan manifest.json
+      - name: Gabungkan PNG, vektor, dan manifest.json
         run: |
           python3 - <<'EOF'
           import json
@@ -108,7 +231,7 @@ jobs:
 
           if os.path.isdir("tmp_mfc"):
               for fn in os.listdir("tmp_mfc"):
-                  if fn.endswith(".png"):
+                  if fn.endswith(".png") or (fn.startswith("vec_") and fn.endswith(".json")):
                       shutil.copy2(os.path.join("tmp_mfc", fn), os.path.join("web/data", fn))
 
           has_cam = os.path.exists(cam_path)
@@ -135,6 +258,8 @@ jobs:
                   merged_layers.update(cam_m.get("layers", {}))
                   merged_layers.update(mfc_m.get("layers", {}))
                   cam_m["layers"] = merged_layers
+                  if "vec_grid" in mfc_m:
+                      cam_m["vec_grid"] = mfc_m["vec_grid"]
                   print(f"Berhasil menggabungkan CAM + MFC ({matched} step cocok).")
               else:
                   print(
