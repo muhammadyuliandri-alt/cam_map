@@ -196,6 +196,91 @@ jobs:
           path: web_mfc/data
           retention-days: 1
 
+efi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system library ecCodes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes0 libeccodes-dev
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Cek siklus terbaru ECMWF (EFI)
+        id: meta
+        run: python -u scripts/process_efi.py --check
+
+      - name: Restore cache data EFI
+        id: efi-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: cache_efi
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Unduh & potong data EFI (skip jika siklus sama)
+        if: steps.efi-cache.outputs.cache-hit != 'true'
+        run: python -u scripts/process_efi.py --download --init-tag "${{ steps.meta.outputs.init_tag }}"
+
+      - name: Simpan cache data EFI baru
+        if: steps.efi-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: cache_efi
+          key: ${{ steps.meta.outputs.cache_key }}
+
+      - name: Hapus cache model EFI lama
+        if: steps.efi-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CACHE_PREFIX: ${{ steps.meta.outputs.cleanup_prefix }}
+          KEEP_KEY: ${{ steps.meta.outputs.cache_key }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          prefix = os.environ["CACHE_PREFIX"]
+          keep_key = os.environ["KEEP_KEY"]
+          to_delete = []
+          for page in range(1, 11):
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/actions/caches?per_page=100&page={page}"], text=True
+              )
+              caches = json.loads(out).get("actions_caches", [])
+              if not caches:
+                  break
+              for c in caches:
+                  key = c.get("key", "")
+                  if key.startswith(prefix) and key != keep_key:
+                      to_delete.append((c.get("id"), key))
+          for cid, key in to_delete:
+              print(f"Menghapus cache lama: {key} (id={cid})")
+              subprocess.check_call(["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/caches/{cid}"])
+          print(f"Total cache lama dihapus: {len(to_delete)}")
+          EOF
+
+      - name: Render PNG & manifest EFI
+        run: python -u scripts/process_efi.py --process
+
+      - name: Upload artefak EFI
+        uses: actions/upload-artifact@v4
+        with:
+          name: efi-data
+          path: web_efi/data
+          retention-days: 1
+  
   deploy:
     needs: [cam, mfc]
     if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success')
