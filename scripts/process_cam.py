@@ -23,8 +23,8 @@ P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50]
 
 # Untuk tes awal pakai 0–72 jam per 12 jam (cepat, ~2 menit).
 # Jika sudah berhasil, ganti ke 85 step penuh:
-# STEPS = list(range(0, 145, 3)) + list(range(150, 361, 6))
-STEPS = [0, 12, 24, 36, 48, 60, 72]
+# 6 hari penuh per 3 jam (0, 3, 6, ..., 144 jam = 49 step)
+STEPS = list(range(0, 145, 3))
 
 
 # ================= RUMUS CAM (TERJEMAHAN PERSIS FORTRAN) =================
