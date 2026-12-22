@@ -18,7 +18,7 @@ LAT_MIN, LAT_MAX = -15.0, 60.0
 LON_MIN, LON_MAX = 70.0, 160.0
 
 # Level suhu potensial (K) untuk CAM & CAM Flux
-PT_LEVELS = np.array([280.0, 290.0, 300.0, 310.0], dtype=np.float32)
+PT_LEVELS = np.array([280.0, 290.0, 298.0, 300.0, 310.0], dtype=np.float32)
 
 # Level tekanan untuk CAM & CAM Flux (urut turun)
 P_LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250]
