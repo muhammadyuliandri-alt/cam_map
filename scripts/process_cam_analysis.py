@@ -27,8 +27,9 @@ INTERVAL_HOURS = 6
 CAM_VMIN, CAM_VMAX = 0.0, 400.0
 COLOR_BINS = 64
 
-SOURCES = ["aws", "google", "ecmwf"]
-MAX_WORKERS = 3
+# Utamakan cloud mirror agar cepat & hindari 503 di portal utama ecmwf
+SOURCES = ["aws", "google"]
+MAX_WORKERS = 2
 
 YLGNBU_STOPS = np.array([
     [255, 255, 217], [237, 248, 177], [199, 233, 180],
@@ -154,7 +155,12 @@ def save_palette_png(data_2d, lut, palette, out_path, vmin=CAM_VMIN, vmax=CAM_VM
 def find_latest_analysis_time():
     for src in SOURCES:
         try:
-            client = Client(source=src, resol="0p25")
+            client = Client(
+                source=src,
+                resol="0p25",
+                maximum_retries=1,
+                retry_after=(2, 5, 2),
+            )
             run_dt = client.latest(
                 stream="oper", type="fc", step=0, param="t", levtype="pl", levelist=P_LEVELS
             )
@@ -164,7 +170,7 @@ def find_latest_analysis_time():
             return src, run_dt
         except Exception as exc:
             print(f"Mirror '{src}' gagal cek latest(): {exc}", flush=True)
-    raise RuntimeError("Semua mirror ECMWF gagal dihubungi.")
+    raise RuntimeError("Semua mirror cloud ECMWF gagal dihubungi.")
 
 
 def download_analysis(dt, primary_source):
@@ -179,7 +185,12 @@ def download_analysis(dt, primary_source):
 
     for src in sources_try:
         try:
-            client = Client(source=src, resol="0p25")
+            client = Client(
+                source=src,
+                resol="0p25",
+                maximum_retries=1,
+                retry_after=(2, 5, 2),
+            )
             client.retrieve(
                 date=run_date, time=dt.hour, stream=stream, type="fc", step=0,
                 param="t", levtype="pl", levelist=P_LEVELS, target=pl_file,
