@@ -103,6 +103,38 @@ jobs:
           path: web/data
           retention-days: 1
 
+analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system library ecCodes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes0 libeccodes-dev
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Unduh & hitung Analisis CAM 3 hari lalu
+        run: python -u scripts/process_cam_analysis.py
+
+      - name: Upload artefak Analisis CAM
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-data
+          path: web_analysis/data
+          retention-days: 1
+  
   mfc:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -197,7 +229,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    needs: [cam, mfc]
+    needs: [cam, analysis, mfc]
     if: always() && (needs.cam.result == 'success' || needs.mfc.result == 'success')
     runs-on: ubuntu-latest
     steps:
