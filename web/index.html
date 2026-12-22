@@ -47,6 +47,11 @@
     button:hover { background: #0b5ed7; }
     input[type="range"] { width: 100%; cursor: pointer; }
     #colorbar { height: 12px; border-radius: 4px; margin: 8px 0 4px; border: 1px solid #ddd; }
+
+    /* Transisi True Cross-Dissolve */
+    .leaflet-image-layer.dissolve-layer {
+      transition: opacity 0.35s ease-in-out;
+    }
   </style>
 </head>
 <body>
@@ -87,7 +92,7 @@
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Pane khusus agar transparansi diaplikasikan SEKALI (rata, tanpa terang-redup)
+    // Pane khusus agar transparansi diaplikasikan SEKALI setelah dissolve selesai (anti terang-redup)
     const overlayPane = map.createPane('weatherPane');
     overlayPane.style.zIndex = 400;
     overlayPane.style.opacity = document.getElementById('opacity-slider').value;
@@ -96,6 +101,7 @@
         currentLayerKey = 'cam_280',
         currentStep = 0,
         activeOverlay = null,
+        renderToken = 0,
         timer = null;
 
     // Cache Blob URL di RAM agar perpindahan slider 100% instan (0 ms, tanpa request jaringan)
@@ -204,6 +210,7 @@
         ticks.map(v => `<small>${v}</small>`).join('');
     }
 
+    // Gabungan blobCache (0 ms dari RAM) + True Cross-Dissolve di dalam weatherPane
     function renderStep(idx) {
       if (!manifest || !manifest.steps.length) return;
       idx = (idx + manifest.steps.length) % manifest.steps.length;
@@ -223,16 +230,32 @@
       const cacheTag = '?t=' + (manifest.v || Date.now());
       const rawUrl = file + cacheTag;
       const fastUrl = blobCache.get(rawUrl) || rawUrl;
+      const myToken = ++renderToken;
 
-      if (activeOverlay) {
-        activeOverlay.setUrl(fastUrl);
-        activeOverlay.setOpacity(1);
-      } else {
-        activeOverlay = L.imageOverlay(fastUrl, manifest.bounds, {
-          opacity: 1,
-          pane: 'weatherPane'
-        }).addTo(map);
-      }
+      const incoming = L.imageOverlay(fastUrl, manifest.bounds, {
+        opacity: 0,
+        pane: 'weatherPane',
+        className: 'dissolve-layer'
+      }).addTo(map);
+
+      incoming.on('load', () => {
+        if (myToken !== renderToken) {
+          map.removeLayer(incoming);
+          return;
+        }
+        incoming.bringToFront();
+        requestAnimationFrame(() => {
+          incoming.setOpacity(1);
+        });
+
+        const old = activeOverlay;
+        activeOverlay = incoming;
+        if (old && old !== incoming) {
+          setTimeout(() => {
+            if (map.hasLayer(old)) map.removeLayer(old);
+          }, 380);
+        }
+      });
     }
 
     layerSelect.addEventListener('change', (e) => {
@@ -259,7 +282,7 @@
         playBtn.textContent = '⏸ Pause';
         timer = setInterval(() => {
           renderStep(currentStep + 1);
-        }, 400);
+        }, 850);
       }
     });
 
