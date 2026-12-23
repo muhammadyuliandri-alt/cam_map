@@ -92,7 +92,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const map = L.map('map', { zoomSnap: 0.5 }).setView([20, 115], 4);
+    const map = L.map('map', { zoomSnap: 0.5 }).setView([9, 121], 3.5);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
@@ -303,13 +303,17 @@
       timeSlider.max = manifest.steps.length - 1;
 
       map.invalidateSize(false);
-      map.fitBounds(manifest.bounds, { animate: false, padding: [0, 0] });
 
-      // Laptop/desktop: zoom +1 tingkat agar lebih fokus
-      // HP: biarkan pas di layar sesuai fitBounds
-      if (window.innerWidth > 768) {
-        map.setView(map.getCenter(), map.getZoom() + 1, { animate: false });
+      // ====== ATUR TITIK TENGAH [LAT, LON] & ZOOM DI SINI ======
+      const isMobile = window.innerWidth <= 768;
+      if (isMobile) {
+        // HP (portrait): fokus di sekitar Laut Tiongkok Selatan - Indonesia
+        map.setView([8, 115], 3.0, { animate: false });
+      } else {
+        // Laptop (landscape): titik tengah sesuai pilihan Anda [9, 121]
+        map.setView([9, 121], 3.5, { animate: false });
       }
+      // ==========================================================
 
       updateColorbar();
       renderStep(0);
