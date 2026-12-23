@@ -92,7 +92,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const map = L.map('map').setView([20, 115], 4);
+    const map = L.map('map', { zoomSnap: 0.5 }).setView([20, 115], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
@@ -302,9 +302,14 @@
 
       timeSlider.max = manifest.steps.length - 1;
 
-      // Sesuaikan peta agar pas dengan ukuran layar (laptop & HP)
       map.invalidateSize(false);
       map.fitBounds(manifest.bounds, { animate: false, padding: [0, 0] });
+
+      // Laptop/desktop: zoom +1 tingkat agar lebih fokus
+      // HP: biarkan pas di layar sesuai fitBounds
+      if (window.innerWidth > 768) {
+        map.setView(map.getCenter(), map.getZoom() + 1, { animate: false });
+      }
 
       updateColorbar();
       renderStep(0);
