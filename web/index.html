@@ -302,12 +302,9 @@
 
       timeSlider.max = manifest.steps.length - 1;
 
-      // Zoom otomatis instan untuk Desktop & HP (portrait)
+      // Sesuaikan peta agar pas dengan ukuran layar (laptop & HP)
       map.invalidateSize(false);
       map.fitBounds(manifest.bounds, { animate: false, padding: [0, 0] });
-      const isMobile = window.innerWidth <= 768;
-      const zoomBoost = isMobile ? 2 : 1; // HP zoom 2x, laptop zoom 1x
-      map.setView(map.getCenter(), map.getZoom() + zoomBoost, { animate: false });
 
       updateColorbar();
       renderStep(0);
