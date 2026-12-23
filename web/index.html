@@ -173,7 +173,7 @@
 
       if (!fluxToggle.checked || !currentFluxPoints || !currentFluxPoints.length) return;
 
-      const scale = 0.0065;   // panjang piksel per (hPa * m/s)
+      const scale = 0.0065;
       const maxLen = 28;
       const headLen = 5;
 
@@ -190,7 +190,7 @@
         if (mag < 1) continue;
         const len = Math.min(mag * scale, maxLen);
         const ux = u / mag;
-        const uy = -v / mag; // sumbu y layar menghadap ke bawah
+        const uy = -v / mag;
 
         const ex = pt.x + ux * len;
         const ey = pt.y + uy * len;
@@ -302,6 +302,7 @@
 
       timeSlider.max = manifest.steps.length - 1;
       map.fitBounds(manifest.bounds);
+      map.zoomIn(1); // <-- Langsung zoom sekali saat halaman dibuka
       updateColorbar();
       renderStep(0);
       preloadLayerToRAM(currentLayerKey);
