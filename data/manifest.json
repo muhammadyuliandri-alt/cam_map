@@ -1,0 +1,472 @@
+{
+  "v": "2026122512",
+  "updated_at": "2026-12-25 12:00 UTC",
+  "bounds": [
+    [
+      -15.0,
+      70.0
+    ],
+    [
+      60.0,
+      160.0
+    ]
+  ],
+  "layers": {
+    "cam_280": {
+      "label": "CAM \u03b8 = 280 K (hPa)",
+      "vmin": 0,
+      "vmax": 400,
+      "ticks": [
+        0,
+        100,
+        200,
+        300,
+        400
+      ],
+      "gradient": "linear-gradient(to right,#ffffd9,#c7e9b4,#41b6c4,#225ea8,#081d58)"
+    },
+    "cam_290": {
+      "label": "CAM \u03b8 = 290 K (hPa)",
+      "vmin": 0,
+      "vmax": 400,
+      "ticks": [
+        0,
+        100,
+        200,
+        300,
+        400
+      ],
+      "gradient": "linear-gradient(to right,#ffffd9,#c7e9b4,#41b6c4,#225ea8,#081d58)"
+    },
+    "cam_298": {
+      "label": "CAM \u03b8 = 298 K (hPa)",
+      "vmin": 0,
+      "vmax": 400,
+      "ticks": [
+        0,
+        100,
+        200,
+        300,
+        400
+      ],
+      "gradient": "linear-gradient(to right,#ffffd9,#c7e9b4,#41b6c4,#225ea8,#081d58)"
+    },
+    "cam_300": {
+      "label": "CAM \u03b8 = 300 K (hPa)",
+      "vmin": 0,
+      "vmax": 400,
+      "ticks": [
+        0,
+        100,
+        200,
+        300,
+        400
+      ],
+      "gradient": "linear-gradient(to right,#ffffd9,#c7e9b4,#41b6c4,#225ea8,#081d58)"
+    },
+    "cam_310": {
+      "label": "CAM \u03b8 = 310 K (hPa)",
+      "vmin": 0,
+      "vmax": 400,
+      "ticks": [
+        0,
+        100,
+        200,
+        300,
+        400
+      ],
+      "gradient": "linear-gradient(to right,#ffffd9,#c7e9b4,#41b6c4,#225ea8,#081d58)"
+    }
+  },
+  "steps": [
+    {
+      "time": "2026-12-21 12:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261221_12.png",
+      "cam_290": "data/an_cam_290_20261221_12.png",
+      "cam_298": "data/an_cam_298_20261221_12.png",
+      "cam_300": "data/an_cam_300_20261221_12.png",
+      "cam_310": "data/an_cam_310_20261221_12.png"
+    },
+    {
+      "time": "2026-12-22 00:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261222_00.png",
+      "cam_290": "data/an_cam_290_20261222_00.png",
+      "cam_298": "data/an_cam_298_20261222_00.png",
+      "cam_300": "data/an_cam_300_20261222_00.png",
+      "cam_310": "data/an_cam_310_20261222_00.png"
+    },
+    {
+      "time": "2026-12-22 12:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261222_12.png",
+      "cam_290": "data/an_cam_290_20261222_12.png",
+      "cam_298": "data/an_cam_298_20261222_12.png",
+      "cam_300": "data/an_cam_300_20261222_12.png",
+      "cam_310": "data/an_cam_310_20261222_12.png"
+    },
+    {
+      "time": "2026-12-23 00:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261223_00.png",
+      "cam_290": "data/an_cam_290_20261223_00.png",
+      "cam_298": "data/an_cam_298_20261223_00.png",
+      "cam_300": "data/an_cam_300_20261223_00.png",
+      "cam_310": "data/an_cam_310_20261223_00.png"
+    },
+    {
+      "time": "2026-12-23 12:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261223_12.png",
+      "cam_290": "data/an_cam_290_20261223_12.png",
+      "cam_298": "data/an_cam_298_20261223_12.png",
+      "cam_300": "data/an_cam_300_20261223_12.png",
+      "cam_310": "data/an_cam_310_20261223_12.png"
+    },
+    {
+      "time": "2026-12-24 00:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261224_00.png",
+      "cam_290": "data/an_cam_290_20261224_00.png",
+      "cam_298": "data/an_cam_298_20261224_00.png",
+      "cam_300": "data/an_cam_300_20261224_00.png",
+      "cam_310": "data/an_cam_310_20261224_00.png"
+    },
+    {
+      "time": "2026-12-24 12:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261224_12.png",
+      "cam_290": "data/an_cam_290_20261224_12.png",
+      "cam_298": "data/an_cam_298_20261224_12.png",
+      "cam_300": "data/an_cam_300_20261224_12.png",
+      "cam_310": "data/an_cam_310_20261224_12.png"
+    },
+    {
+      "time": "2026-12-25 00:00 UTC (AN)",
+      "cam_280": "data/an_cam_280_20261225_00.png",
+      "cam_290": "data/an_cam_290_20261225_00.png",
+      "cam_298": "data/an_cam_298_20261225_00.png",
+      "cam_300": "data/an_cam_300_20261225_00.png",
+      "cam_310": "data/an_cam_310_20261225_00.png"
+    },
+    {
+      "time": "2026-12-25 12:00 UTC (+000h)",
+      "cam_280": "data/cam_280_000.png",
+      "flux_280": "data/flux_280_000.json",
+      "cam_290": "data/cam_290_000.png",
+      "flux_290": "data/flux_290_000.json",
+      "cam_298": "data/cam_298_000.png",
+      "flux_298": "data/flux_298_000.json",
+      "cam_300": "data/cam_300_000.png",
+      "flux_300": "data/flux_300_000.json",
+      "cam_310": "data/cam_310_000.png",
+      "flux_310": "data/flux_310_000.json"
+    },
+    {
+      "time": "2026-12-25 18:00 UTC (+006h)",
+      "cam_280": "data/cam_280_006.png",
+      "flux_280": "data/flux_280_006.json",
+      "cam_290": "data/cam_290_006.png",
+      "flux_290": "data/flux_290_006.json",
+      "cam_298": "data/cam_298_006.png",
+      "flux_298": "data/flux_298_006.json",
+      "cam_300": "data/cam_300_006.png",
+      "flux_300": "data/flux_300_006.json",
+      "cam_310": "data/cam_310_006.png",
+      "flux_310": "data/flux_310_006.json"
+    },
+    {
+      "time": "2026-12-26 00:00 UTC (+012h)",
+      "cam_280": "data/cam_280_012.png",
+      "flux_280": "data/flux_280_012.json",
+      "cam_290": "data/cam_290_012.png",
+      "flux_290": "data/flux_290_012.json",
+      "cam_298": "data/cam_298_012.png",
+      "flux_298": "data/flux_298_012.json",
+      "cam_300": "data/cam_300_012.png",
+      "flux_300": "data/flux_300_012.json",
+      "cam_310": "data/cam_310_012.png",
+      "flux_310": "data/flux_310_012.json"
+    },
+    {
+      "time": "2026-12-26 06:00 UTC (+018h)",
+      "cam_280": "data/cam_280_018.png",
+      "flux_280": "data/flux_280_018.json",
+      "cam_290": "data/cam_290_018.png",
+      "flux_290": "data/flux_290_018.json",
+      "cam_298": "data/cam_298_018.png",
+      "flux_298": "data/flux_298_018.json",
+      "cam_300": "data/cam_300_018.png",
+      "flux_300": "data/flux_300_018.json",
+      "cam_310": "data/cam_310_018.png",
+      "flux_310": "data/flux_310_018.json"
+    },
+    {
+      "time": "2026-12-26 12:00 UTC (+024h)",
+      "cam_280": "data/cam_280_024.png",
+      "flux_280": "data/flux_280_024.json",
+      "cam_290": "data/cam_290_024.png",
+      "flux_290": "data/flux_290_024.json",
+      "cam_298": "data/cam_298_024.png",
+      "flux_298": "data/flux_298_024.json",
+      "cam_300": "data/cam_300_024.png",
+      "flux_300": "data/flux_300_024.json",
+      "cam_310": "data/cam_310_024.png",
+      "flux_310": "data/flux_310_024.json"
+    },
+    {
+      "time": "2026-12-26 18:00 UTC (+030h)",
+      "cam_280": "data/cam_280_030.png",
+      "flux_280": "data/flux_280_030.json",
+      "cam_290": "data/cam_290_030.png",
+      "flux_290": "data/flux_290_030.json",
+      "cam_298": "data/cam_298_030.png",
+      "flux_298": "data/flux_298_030.json",
+      "cam_300": "data/cam_300_030.png",
+      "flux_300": "data/flux_300_030.json",
+      "cam_310": "data/cam_310_030.png",
+      "flux_310": "data/flux_310_030.json"
+    },
+    {
+      "time": "2026-12-27 00:00 UTC (+036h)",
+      "cam_280": "data/cam_280_036.png",
+      "flux_280": "data/flux_280_036.json",
+      "cam_290": "data/cam_290_036.png",
+      "flux_290": "data/flux_290_036.json",
+      "cam_298": "data/cam_298_036.png",
+      "flux_298": "data/flux_298_036.json",
+      "cam_300": "data/cam_300_036.png",
+      "flux_300": "data/flux_300_036.json",
+      "cam_310": "data/cam_310_036.png",
+      "flux_310": "data/flux_310_036.json"
+    },
+    {
+      "time": "2026-12-27 06:00 UTC (+042h)",
+      "cam_280": "data/cam_280_042.png",
+      "flux_280": "data/flux_280_042.json",
+      "cam_290": "data/cam_290_042.png",
+      "flux_290": "data/flux_290_042.json",
+      "cam_298": "data/cam_298_042.png",
+      "flux_298": "data/flux_298_042.json",
+      "cam_300": "data/cam_300_042.png",
+      "flux_300": "data/flux_300_042.json",
+      "cam_310": "data/cam_310_042.png",
+      "flux_310": "data/flux_310_042.json"
+    },
+    {
+      "time": "2026-12-27 12:00 UTC (+048h)",
+      "cam_280": "data/cam_280_048.png",
+      "flux_280": "data/flux_280_048.json",
+      "cam_290": "data/cam_290_048.png",
+      "flux_290": "data/flux_290_048.json",
+      "cam_298": "data/cam_298_048.png",
+      "flux_298": "data/flux_298_048.json",
+      "cam_300": "data/cam_300_048.png",
+      "flux_300": "data/flux_300_048.json",
+      "cam_310": "data/cam_310_048.png",
+      "flux_310": "data/flux_310_048.json"
+    },
+    {
+      "time": "2026-12-27 18:00 UTC (+054h)",
+      "cam_280": "data/cam_280_054.png",
+      "flux_280": "data/flux_280_054.json",
+      "cam_290": "data/cam_290_054.png",
+      "flux_290": "data/flux_290_054.json",
+      "cam_298": "data/cam_298_054.png",
+      "flux_298": "data/flux_298_054.json",
+      "cam_300": "data/cam_300_054.png",
+      "flux_300": "data/flux_300_054.json",
+      "cam_310": "data/cam_310_054.png",
+      "flux_310": "data/flux_310_054.json"
+    },
+    {
+      "time": "2026-12-28 00:00 UTC (+060h)",
+      "cam_280": "data/cam_280_060.png",
+      "flux_280": "data/flux_280_060.json",
+      "cam_290": "data/cam_290_060.png",
+      "flux_290": "data/flux_290_060.json",
+      "cam_298": "data/cam_298_060.png",
+      "flux_298": "data/flux_298_060.json",
+      "cam_300": "data/cam_300_060.png",
+      "flux_300": "data/flux_300_060.json",
+      "cam_310": "data/cam_310_060.png",
+      "flux_310": "data/flux_310_060.json"
+    },
+    {
+      "time": "2026-12-28 06:00 UTC (+066h)",
+      "cam_280": "data/cam_280_066.png",
+      "flux_280": "data/flux_280_066.json",
+      "cam_290": "data/cam_290_066.png",
+      "flux_290": "data/flux_290_066.json",
+      "cam_298": "data/cam_298_066.png",
+      "flux_298": "data/flux_298_066.json",
+      "cam_300": "data/cam_300_066.png",
+      "flux_300": "data/flux_300_066.json",
+      "cam_310": "data/cam_310_066.png",
+      "flux_310": "data/flux_310_066.json"
+    },
+    {
+      "time": "2026-12-28 12:00 UTC (+072h)",
+      "cam_280": "data/cam_280_072.png",
+      "flux_280": "data/flux_280_072.json",
+      "cam_290": "data/cam_290_072.png",
+      "flux_290": "data/flux_290_072.json",
+      "cam_298": "data/cam_298_072.png",
+      "flux_298": "data/flux_298_072.json",
+      "cam_300": "data/cam_300_072.png",
+      "flux_300": "data/flux_300_072.json",
+      "cam_310": "data/cam_310_072.png",
+      "flux_310": "data/flux_310_072.json"
+    },
+    {
+      "time": "2026-12-28 18:00 UTC (+078h)",
+      "cam_280": "data/cam_280_078.png",
+      "flux_280": "data/flux_280_078.json",
+      "cam_290": "data/cam_290_078.png",
+      "flux_290": "data/flux_290_078.json",
+      "cam_298": "data/cam_298_078.png",
+      "flux_298": "data/flux_298_078.json",
+      "cam_300": "data/cam_300_078.png",
+      "flux_300": "data/flux_300_078.json",
+      "cam_310": "data/cam_310_078.png",
+      "flux_310": "data/flux_310_078.json"
+    },
+    {
+      "time": "2026-12-29 00:00 UTC (+084h)",
+      "cam_280": "data/cam_280_084.png",
+      "flux_280": "data/flux_280_084.json",
+      "cam_290": "data/cam_290_084.png",
+      "flux_290": "data/flux_290_084.json",
+      "cam_298": "data/cam_298_084.png",
+      "flux_298": "data/flux_298_084.json",
+      "cam_300": "data/cam_300_084.png",
+      "flux_300": "data/flux_300_084.json",
+      "cam_310": "data/cam_310_084.png",
+      "flux_310": "data/flux_310_084.json"
+    },
+    {
+      "time": "2026-12-29 06:00 UTC (+090h)",
+      "cam_280": "data/cam_280_090.png",
+      "flux_280": "data/flux_280_090.json",
+      "cam_290": "data/cam_290_090.png",
+      "flux_290": "data/flux_290_090.json",
+      "cam_298": "data/cam_298_090.png",
+      "flux_298": "data/flux_298_090.json",
+      "cam_300": "data/cam_300_090.png",
+      "flux_300": "data/flux_300_090.json",
+      "cam_310": "data/cam_310_090.png",
+      "flux_310": "data/flux_310_090.json"
+    },
+    {
+      "time": "2026-12-29 12:00 UTC (+096h)",
+      "cam_280": "data/cam_280_096.png",
+      "flux_280": "data/flux_280_096.json",
+      "cam_290": "data/cam_290_096.png",
+      "flux_290": "data/flux_290_096.json",
+      "cam_298": "data/cam_298_096.png",
+      "flux_298": "data/flux_298_096.json",
+      "cam_300": "data/cam_300_096.png",
+      "flux_300": "data/flux_300_096.json",
+      "cam_310": "data/cam_310_096.png",
+      "flux_310": "data/flux_310_096.json"
+    },
+    {
+      "time": "2026-12-29 18:00 UTC (+102h)",
+      "cam_280": "data/cam_280_102.png",
+      "flux_280": "data/flux_280_102.json",
+      "cam_290": "data/cam_290_102.png",
+      "flux_290": "data/flux_290_102.json",
+      "cam_298": "data/cam_298_102.png",
+      "flux_298": "data/flux_298_102.json",
+      "cam_300": "data/cam_300_102.png",
+      "flux_300": "data/flux_300_102.json",
+      "cam_310": "data/cam_310_102.png",
+      "flux_310": "data/flux_310_102.json"
+    },
+    {
+      "time": "2026-12-30 00:00 UTC (+108h)",
+      "cam_280": "data/cam_280_108.png",
+      "flux_280": "data/flux_280_108.json",
+      "cam_290": "data/cam_290_108.png",
+      "flux_290": "data/flux_290_108.json",
+      "cam_298": "data/cam_298_108.png",
+      "flux_298": "data/flux_298_108.json",
+      "cam_300": "data/cam_300_108.png",
+      "flux_300": "data/flux_300_108.json",
+      "cam_310": "data/cam_310_108.png",
+      "flux_310": "data/flux_310_108.json"
+    },
+    {
+      "time": "2026-12-30 06:00 UTC (+114h)",
+      "cam_280": "data/cam_280_114.png",
+      "flux_280": "data/flux_280_114.json",
+      "cam_290": "data/cam_290_114.png",
+      "flux_290": "data/flux_290_114.json",
+      "cam_298": "data/cam_298_114.png",
+      "flux_298": "data/flux_298_114.json",
+      "cam_300": "data/cam_300_114.png",
+      "flux_300": "data/flux_300_114.json",
+      "cam_310": "data/cam_310_114.png",
+      "flux_310": "data/flux_310_114.json"
+    },
+    {
+      "time": "2026-12-30 12:00 UTC (+120h)",
+      "cam_280": "data/cam_280_120.png",
+      "flux_280": "data/flux_280_120.json",
+      "cam_290": "data/cam_290_120.png",
+      "flux_290": "data/flux_290_120.json",
+      "cam_298": "data/cam_298_120.png",
+      "flux_298": "data/flux_298_120.json",
+      "cam_300": "data/cam_300_120.png",
+      "flux_300": "data/flux_300_120.json",
+      "cam_310": "data/cam_310_120.png",
+      "flux_310": "data/flux_310_120.json"
+    },
+    {
+      "time": "2026-12-30 18:00 UTC (+126h)",
+      "cam_280": "data/cam_280_126.png",
+      "flux_280": "data/flux_280_126.json",
+      "cam_290": "data/cam_290_126.png",
+      "flux_290": "data/flux_290_126.json",
+      "cam_298": "data/cam_298_126.png",
+      "flux_298": "data/flux_298_126.json",
+      "cam_300": "data/cam_300_126.png",
+      "flux_300": "data/flux_300_126.json",
+      "cam_310": "data/cam_310_126.png",
+      "flux_310": "data/flux_310_126.json"
+    },
+    {
+      "time": "2026-12-31 00:00 UTC (+132h)",
+      "cam_280": "data/cam_280_132.png",
+      "flux_280": "data/flux_280_132.json",
+      "cam_290": "data/cam_290_132.png",
+      "flux_290": "data/flux_290_132.json",
+      "cam_298": "data/cam_298_132.png",
+      "flux_298": "data/flux_298_132.json",
+      "cam_300": "data/cam_300_132.png",
+      "flux_300": "data/flux_300_132.json",
+      "cam_310": "data/cam_310_132.png",
+      "flux_310": "data/flux_310_132.json"
+    },
+    {
+      "time": "2026-12-31 06:00 UTC (+138h)",
+      "cam_280": "data/cam_280_138.png",
+      "flux_280": "data/flux_280_138.json",
+      "cam_290": "data/cam_290_138.png",
+      "flux_290": "data/flux_290_138.json",
+      "cam_298": "data/cam_298_138.png",
+      "flux_298": "data/flux_298_138.json",
+      "cam_300": "data/cam_300_138.png",
+      "flux_300": "data/flux_300_138.json",
+      "cam_310": "data/cam_310_138.png",
+      "flux_310": "data/flux_310_138.json"
+    },
+    {
+      "time": "2026-12-31 12:00 UTC (+144h)",
+      "cam_280": "data/cam_280_144.png",
+      "flux_280": "data/flux_280_144.json",
+      "cam_290": "data/cam_290_144.png",
+      "flux_290": "data/flux_290_144.json",
+      "cam_298": "data/cam_298_144.png",
+      "flux_298": "data/flux_298_144.json",
+      "cam_300": "data/cam_300_144.png",
+      "flux_300": "data/flux_300_144.json",
+      "cam_310": "data/cam_310_144.png",
+      "flux_310": "data/flux_310_144.json"
+    }
+  ]
+}
